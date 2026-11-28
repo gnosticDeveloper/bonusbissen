@@ -217,7 +217,7 @@ function SignInForm() {
           Registrate
         </Link>
       </p>
-      <Link href="/d/sign-in" className="mt-auto flex min-h-11 items-center justify-center text-center text-[11px] leading-normal font-bold text-foreground no-underline">
+      <Link href="/d/sign-in" className="mt-auto flex min-h-11 items-center justify-center text-center text-[11px] leading-normal font-bold text-foreground hover:underline">
         Ingresar al panel administrativo
       </Link>
     </main>

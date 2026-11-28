@@ -127,7 +127,7 @@ export default function DashboardSignInPage() {
         </form>
       )}
 
-      <Link href="/sign-in" className="mt-auto text-center text-[11px] leading-normal font-bold text-foreground no-underline">
+      <Link href="/sign-in" className="mt-auto text-center text-[11px] leading-normal font-bold text-foreground hover:underline">
         Volver al inicio de sesión de clientes
       </Link>
     </main>
