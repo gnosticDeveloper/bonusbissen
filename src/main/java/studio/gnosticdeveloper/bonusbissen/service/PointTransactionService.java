@@ -116,8 +116,7 @@ public class PointTransactionService {
             .stream()
             .map(PointTransactionService::toMembership)
             .toList();
-        long totalPoints = memberships.stream().mapToLong(PointsSummaryResponse.Membership::points).sum();
-        return new PointsSummaryResponse(new PointsSummaryResponse.Summary(totalPoints), memberships);
+        return new PointsSummaryResponse(memberships);
     }
 
     private static PointsSummaryResponse.Membership toMembership(Object[] row) {

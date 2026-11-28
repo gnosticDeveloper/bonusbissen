@@ -54,7 +54,7 @@ class CustomerAppIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void summaryAggregatesBalanceAcrossEveryProgramTheUserBelongsTo() {
+    void summaryListsTheBalanceOfEveryProgramTheUserBelongsTo() {
         PointProgram coffee = seedProgram("coffee", "granos");
         PointProgram books = seedProgram("books", "sellos");
         User user = createUser("summary-user");
@@ -72,7 +72,6 @@ class CustomerAppIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         PointsSummaryResponse body = response.getBody();
-        assertThat(body.summary().totalPoints()).isEqualTo(150);
         assertThat(body.memberships()).hasSize(2);
         assertThat(body.memberships())
             .anySatisfy(m -> {
@@ -101,7 +100,6 @@ class CustomerAppIntegrationTest extends AbstractIntegrationTest {
         );
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().summary().totalPoints()).isZero();
         assertThat(response.getBody().memberships()).isEmpty();
     }
 

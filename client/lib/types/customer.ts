@@ -47,6 +47,5 @@ export type Membership = {
 };
 
 export type PointsResponse = {
-  summary: { totalPoints: number };
   memberships: Membership[];
 };
