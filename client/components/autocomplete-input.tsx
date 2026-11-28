@@ -27,6 +27,12 @@ export interface AutocompleteProps<T> {
   minQueryLength?: number;
   debounceMs?: number;
   showPicture?: boolean;
+  /** Deshabilita la búsqueda (ej.: un campo que depende de otro todavía vacío). */
+  disabled?: boolean;
+  /** id(s) de textos de ayuda para el aria-describedby del input. */
+  describedBy?: string;
+  /** Avisa cada cambio del texto buscado, para mostrar ayudas según lo escrito. */
+  onQueryChange?: (query: string) => void;
 }
 
 function getDisplayValue<T>(item: T, key?: keyof T): string {
@@ -73,6 +79,9 @@ export function Autocomplete<T>({
   minQueryLength = DEFAULT_MIN_QUERY_LENGTH,
   debounceMs = DEFAULT_DEBOUNCE_MS,
   showPicture = true,
+  disabled = false,
+  describedBy,
+  onQueryChange,
 }: AutocompleteProps<T>) {
   const [primaryKey, secondaryKey] = displayKeys;
 
@@ -115,6 +124,7 @@ export function Autocomplete<T>({
 
   function handleQueryChange(value: string) {
     setQuery(value);
+    onQueryChange?.(value);
     setOpen(true);
     setActiveIndex(0);
 
@@ -131,6 +141,7 @@ export function Autocomplete<T>({
   function choose(item: T) {
     onSelect(item);
     setQuery("");
+    onQueryChange?.("");
     setMatches([]);
     setOpen(false);
   }
@@ -175,6 +186,8 @@ export function Autocomplete<T>({
           id={inputId}
           placeholder={placeholder}
           value={query}
+          disabled={disabled}
+          aria-describedby={describedBy}
           role="combobox"
           aria-expanded={showDropdown && matches.length > 0}
           aria-autocomplete="list"
