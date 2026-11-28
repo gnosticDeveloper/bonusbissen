@@ -1,12 +1,12 @@
 import { cn } from '@/lib/helpers/utils'
 import type {
-  InputHTMLAttributes,
+  ComponentProps,
   LabelHTMLAttributes,
   ReactNode,
   TextareaHTMLAttributes,
 } from 'react'
 
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends ComponentProps<'input'> {
   icon?: ReactNode
 }
 
