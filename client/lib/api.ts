@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { backendUrl } from "./backend-url";
-import { getDashboardSessionToken, getSessionToken } from "./auth/session";
+import { checkSession, getDashboardSessionToken, getSessionToken } from "./auth/session";
 import { ProblemDetail } from "@/lib/types/problem-detail";
 
 export type ActionResult<T> =
@@ -138,6 +138,22 @@ export const dashboardRequest = async <T>(path: string, init?: RequestInit): Pro
   const token = await getDashboardSessionToken();
   if (!token) redirect("/d/sign-in");
   return backendFetch<T>(path, init, { token });
+};
+
+/**
+ * Public endpoints that personalize the answer for a signed-in customer (e.g. the
+ * viewer's balance on discover cards). Sends the customer token only when it verifies,
+ * and never redirects: a visitor without a session gets the anonymous answer. If the
+ * backend still rejects the token, it retries once without it.
+ */
+export const optionalCustomerRequest = async <T>(path: string, init?: RequestInit): Promise<ActionResult<T>> => {
+  const token = await getSessionToken();
+  const session = await checkSession(token);
+  if (session.status !== "valid") return publicRequest<T>(path, init);
+
+  const result = await backendFetch<T>(path, { ...init, cache: "no-store" }, { token });
+  if (!result.ok && result.status === 401) return publicRequest<T>(path, init);
+  return result;
 };
 
 /** No credentials: public endpoints, never cached across users. */
