@@ -14,6 +14,9 @@ const TRAILING_NUMBER = /\s(\d+)\s*$/;
 
 const lockedHint = "text-xs text-foreground/70";
 
+/** Same 40px box as the "Altura" `Input`, so selected chips and search inputs line up in every row. */
+const fieldBox = "h-10 rounded-lg py-0";
+
 /**
  * Province → city → street (GeoRef) and street number. Every field is visible from
  * the start and unlocks in order, so the "Altura" field is always in sight next
@@ -86,6 +89,7 @@ export function AddressSelector({
             displayKeys={["nombre"]}
             placeholder="Santa Fe"
             showPicture={false}
+            className={fieldBox}
           />
         </Field>
 
@@ -103,6 +107,7 @@ export function AddressSelector({
             displayKeys={["nombre"]}
             placeholder="Rosario"
             showPicture={false}
+            className={fieldBox}
           />
           {!province && (
             <p id="sf-city-locked" className={lockedHint}>
@@ -128,6 +133,7 @@ export function AddressSelector({
             displayKeys={["nombre"]}
             placeholder="Urquiza"
             showPicture={false}
+            className={fieldBox}
           />
           {!city ? (
             <p id="sf-street-locked" className={lockedHint}>

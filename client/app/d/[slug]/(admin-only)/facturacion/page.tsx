@@ -200,7 +200,7 @@ export default function FacturacionPage() {
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:shrink-0">
         <div>
           <p className="mb-1 text-xs font-medium text-foreground/70">Panel de administración</p>
-          <h1 className="text-3xl font-semibold tracking-tighter">Facturación</h1>
+          <h1 className="text-3xl font-semibold tracking-tighter">Plan y facturación</h1>
           <p className="mt-1 text-sm text-foreground/80">Tu plan, el próximo vencimiento y las facturas de tu negocio.</p>
         </div>
         <Button variant="outline" size="lg" disabled={loading} onClick={refresh} data-guide="billing-refresh">

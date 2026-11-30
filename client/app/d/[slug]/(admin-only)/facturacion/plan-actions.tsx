@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Check, Info, TriangleAlert } from "lucide-react";
 import { useModal } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 import type { BillingOrganization, BillingPlan } from "@/lib/billing";
@@ -20,6 +20,8 @@ type PlanActionsProps = {
 export function PlanActions({ organization, plans, onChanged }: PlanActionsProps) {
   const { open } = useModal();
   const upgrades = plans ? upgradePlans(plans, organization.billingPlanName) : [];
+  // Matched by name, exactly like `upgradePlans`: the organization contract exposes no plan ID.
+  const current = plans?.find((plan) => plan.name === organization.billingPlanName) ?? null;
   const changeAllowed = canChangePlan(organization);
   const cancelAllowed = canCancelSubscription(organization);
   const hintId = useId();
@@ -39,9 +41,9 @@ export function PlanActions({ organization, plans, onChanged }: PlanActionsProps
           disabled={!changeAllowed}
           aria-describedby={hint ? hintId : undefined}
           onClick={() =>
-            open(<UpgradePlanDialog organization={organization} upgrades={upgrades} onChanged={onChanged} />, {
+            open(<UpgradePlanDialog organization={organization} current={current} upgrades={upgrades} onChanged={onChanged} />, {
               title: "Mejorar plan",
-              description: `El nuevo precio se cobra desde la factura con vencimiento el ${billingDate(organization.nextInvoiceDueAt)}.`,
+              description: "Compará los planes disponibles y elegí el que mejor se adapte a tu negocio.",
             })
           }
         >
@@ -69,21 +71,29 @@ export function PlanActions({ organization, plans, onChanged }: PlanActionsProps
   );
 }
 
-function UpgradePlanDialog({ organization, upgrades, onChanged }: { organization: BillingOrganization; upgrades: BillingPlan[]; onChanged: () => void }) {
+type UpgradePlanDialogProps = {
+  organization: BillingOrganization;
+  /** The plan the organization is on, when it is still in the active list. */
+  current: BillingPlan | null;
+  upgrades: BillingPlan[];
+  onChanged: () => void;
+};
+
+function UpgradePlanDialog({ organization, current, upgrades, onChanged }: UpgradePlanDialogProps) {
   const { close, runWithStatus } = useModal();
   const [selected, setSelected] = useState(upgrades[0]?.id ?? "");
   const submitting = useRef(false);
   const name = useId();
+  const chosen = upgrades.find((item) => item.id === selected) ?? null;
 
   async function confirm() {
-    if (submitting.current || !selected) return;
+    if (submitting.current || !chosen) return;
     submitting.current = true;
-    const plan = upgrades.find((item) => item.id === selected);
-    await runWithStatus(() => upgradeBillingPlan(organization.id, selected), {
+    await runWithStatus(() => upgradeBillingPlan(organization.id, chosen.id), {
       loading: { title: "Cambiando de plan", description: "Estamos actualizando tu plan y el monto en Mercado Pago." },
       success: (data) => ({
         title: "Plan actualizado",
-        description: `Tu plan ahora es ${data.billingPlanName ?? plan?.name}. El nuevo precio se cobra desde la próxima factura.`,
+        description: `Tu plan ahora es ${data.billingPlanName ?? chosen.name}. El nuevo precio se cobra desde la próxima factura.`,
       }),
       errorTitle: "No pudimos cambiar el plan",
     });
@@ -93,34 +103,88 @@ function UpgradePlanDialog({ organization, upgrades, onChanged }: { organization
 
   return (
     <div className="flex flex-col gap-5">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium text-foreground/80">Elegí tu nuevo plan</legend>
-        {upgrades.map((plan) => (
-          <label
-            key={plan.id}
-            className={cn(
-              "flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-foreground/70 motion-reduce:transition-none",
-              selected === plan.id ? "border-primary bg-primary/10" : "border-border hover:bg-foreground/5",
-            )}
-          >
-            <span className="flex items-center gap-3">
+      {current && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3 text-sm">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-xs text-foreground/70">Plan actual</span>
+            <span className="wrap-break-word font-semibold">{current.name}</span>
+          </span>
+          <span className="shrink-0 tabular-nums text-foreground/80">
+            {formatMoney(current.price, current.currency)} <span className="text-foreground/60">/ mes</span>
+          </span>
+        </div>
+      )}
+
+      <fieldset className="flex min-w-0 flex-col gap-2.5">
+        <legend className="mb-2.5 text-sm font-medium text-foreground/80">Elegí tu nuevo plan</legend>
+        {upgrades.map((plan) => {
+          const checked = selected === plan.id;
+          // `upgradePlans` only offers plans in the current plan's currency, so the difference is comparable.
+          const difference = current ? plan.price - current.price : null;
+          return (
+            <label
+              key={plan.id}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors has-focus-visible:ring-3 has-focus-visible:ring-foreground/70 motion-reduce:transition-none",
+                checked ? "border-primary bg-primary/10 shadow-sm" : "border-border hover:border-foreground/30 hover:bg-foreground/5",
+              )}
+            >
               <input
                 type="radio"
                 name={name}
                 value={plan.id}
-                checked={selected === plan.id}
+                checked={checked}
                 onChange={() => setSelected(plan.id)}
-                className="size-4 accent-primary"
+                className="sr-only"
               />
-              <span className="font-semibold">{plan.name}</span>
-            </span>
-            <span className="tabular-nums">{formatMoney(plan.price, plan.currency)} <span className="text-foreground/70">/ mes</span></span>
-          </label>
-        ))}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-colors motion-reduce:transition-none",
+                  checked ? "border-primary bg-primary text-primary-foreground" : "border-foreground/40",
+                )}
+              >
+                {checked && <Check className="size-3.5" strokeWidth={3} />}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="wrap-break-word text-base font-semibold">{plan.name}</span>
+                  <span className="tabular-nums">
+                    <span className="text-lg font-semibold tracking-tight">{formatMoney(plan.price, plan.currency)}</span>{" "}
+                    <span className="text-xs text-foreground/70">/ mes</span>
+                  </span>
+                </span>
+                {difference !== null && (
+                  <span className="text-xs text-foreground/70">
+                    {formatMoney(difference, plan.currency)} más por mes que tu plan actual
+                  </span>
+                )}
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
+
+      {chosen && (
+        <p className="flex gap-2.5 rounded-xl bg-foreground/5 p-3 text-xs leading-5 text-foreground/80">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            {current ? (
+              <>Pasás de <strong>{current.name}</strong> a <strong>{chosen.name}</strong>. </>
+            ) : (
+              <>Pasás al plan <strong>{chosen.name}</strong>. </>
+            )}
+            El nuevo precio, {formatMoney(chosen.price, chosen.currency)} por mes, se cobra desde la factura con vencimiento el{" "}
+            {billingDate(organization.nextInvoiceDueAt)}.
+          </span>
+        </p>
+      )}
+
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" size="lg" onClick={close}>Volver</Button>
-        <Button size="lg" onClick={() => void confirm()} disabled={!selected}>Cambiar de plan</Button>
+        <Button size="lg" onClick={() => void confirm()} disabled={!chosen}>
+          {chosen ? `Cambiar a ${chosen.name}` : "Cambiar de plan"}
+        </Button>
       </div>
     </div>
   );
