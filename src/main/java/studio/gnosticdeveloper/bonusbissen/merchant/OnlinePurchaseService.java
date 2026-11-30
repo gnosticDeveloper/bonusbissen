@@ -2,6 +2,7 @@ package studio.gnosticdeveloper.bonusbissen.merchant;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -21,6 +22,7 @@ import studio.gnosticdeveloper.bonusbissen.repository.PointTransactionRepository
 import studio.gnosticdeveloper.bonusbissen.repository.UserRepository;
 import studio.gnosticdeveloper.bonusbissen.service.BalanceLockService;
 import studio.gnosticdeveloper.bonusbissen.service.EmailVerificationService;
+import studio.gnosticdeveloper.bonusbissen.service.PointLedgerService;
 import studio.gnosticdeveloper.bonusbissen.service.PointProgramService;
 import studio.gnosticdeveloper.bonusbissen.service.SubscriptionGuard;
 import studio.gnosticdeveloper.bonusbissen.service.TraceabilityService;
@@ -42,6 +44,8 @@ public class OnlinePurchaseService {
     private final BalanceLockService balanceLockService;
     private final SubscriptionGuard subscriptionGuard;
     private final TraceabilityService traceabilityService;
+    private final PointLedgerService pointLedgerService;
+    private final OnlinePurchaseRefundRepository refundRepository;
 
     public OnlinePurchaseService(
         MerchantIntegrationRepository integrationRepository,
@@ -51,7 +55,9 @@ public class OnlinePurchaseService {
         PointProgramService pointProgramService,
         BalanceLockService balanceLockService,
         SubscriptionGuard subscriptionGuard,
-        TraceabilityService traceabilityService
+        TraceabilityService traceabilityService,
+        PointLedgerService pointLedgerService,
+        OnlinePurchaseRefundRepository refundRepository
     ) {
         this.integrationRepository = integrationRepository;
         this.userRepository = userRepository;
@@ -61,6 +67,8 @@ public class OnlinePurchaseService {
         this.balanceLockService = balanceLockService;
         this.subscriptionGuard = subscriptionGuard;
         this.traceabilityService = traceabilityService;
+        this.pointLedgerService = pointLedgerService;
+        this.refundRepository = refundRepository;
     }
 
     @Transactional
@@ -136,6 +144,139 @@ public class OnlinePurchaseService {
             traceabilityService.record(OperationType.ONLINE_PURCHASE_GRANT, program.getOrganization().getId(), user.getId(), user.getId(), payload);
         }
         return new PurchaseResponse(PurchaseResponse.CREDITED, points);
+    }
+
+    /**
+     * Takes back the points of a refunded order, fully or in part. The purchase says who earned
+     * them, so the notification doesn't name the shopper. The points come off as a negative
+     * correction of the original earn row (same mechanics as a staff correction), and the balance
+     * may go negative if the shopper already spent them -- the merchant refunded real money, so
+     * the shopper keeps no free points. Refunding is allowed on a lapsed subscription, like any
+     * other taking-back of points.
+     *
+     * Partial refunds remove points cumulatively (floor of points x refunded / amount, minus what
+     * earlier refunds took), so rounding never drifts and the last refund lands on the exact
+     * total. Points the expiration job already took off the grant aren't taken a second time.
+     */
+    @Transactional
+    public PurchaseResponse refund(UUID integrationId, RefundedOrder request) {
+        MerchantIntegration integration = integrationRepository.findById(integrationId).orElseThrow();
+        validateRefund(integration, request);
+        String orderId = request.externalOrderId().trim();
+        String refundId = isBlank(request.refundId()) ? null : request.refundId().trim();
+
+        Optional<OnlinePurchase> found = onlinePurchaseRepository.findForRefund(integration.getId(), orderId);
+        if (found.isEmpty()) {
+            return new PurchaseResponse(PurchaseResponse.UNKNOWN_ORDER, 0);
+        }
+        OnlinePurchase purchase = found.get();
+
+        if (refundId != null) {
+            Optional<OnlinePurchaseRefund> repeated = refundRepository.findByPurchase_IdAndRefundId(purchase.getId(), refundId);
+            if (repeated.isPresent()) {
+                return new PurchaseResponse(PurchaseResponse.DUPLICATE, repeated.get().getPoints());
+            }
+        }
+        BigDecimal remaining = purchase.getAmount().subtract(purchase.getRefundedAmount());
+        if (remaining.signum() <= 0 && request.amount() == null) {
+            return new PurchaseResponse(PurchaseResponse.DUPLICATE, 0); // "refund what's left", and nothing is
+        }
+        BigDecimal refundAmount = request.amount() == null ? remaining : request.amount().setScale(2, RoundingMode.HALF_UP);
+        if (refundAmount.compareTo(remaining) > 0) {
+            throw new BadRequestException(
+                "Merchant refund of " + refundAmount + " for order " + orderId + " exceeds the " + remaining + " left to refund (integration " + integration.getId() + ").",
+                "El reembolso supera el monto que queda por reembolsar de la compra."
+            );
+        }
+        BigDecimal refundedAmount = purchase.getRefundedAmount().add(refundAmount);
+        boolean fullyRefunded = refundedAmount.compareTo(purchase.getAmount()) >= 0;
+
+        PointTransaction original = purchase.getTransaction();
+        PointTransaction correction = null;
+        int toRemove = 0;
+        if (original != null) {
+            UUID userId = original.getUser().getId();
+            UUID programId = original.getPointProgram().getId();
+            balanceLockService.lock(userId, programId);
+
+            int target = fullyRefunded
+                ? purchase.getPoints()
+                : BigDecimal.valueOf(purchase.getPoints()).multiply(refundedAmount).divide(purchase.getAmount(), 0, RoundingMode.FLOOR).intValueExact();
+            long alreadyGone = (long) purchase.getRefundedPoints() + pointTransactionRepository.sumExpiredFrom(original.getId());
+            toRemove = (int) Math.max(0, target - alreadyGone);
+
+            if (toRemove > 0) {
+                correction = new PointTransaction();
+                correction.setUser(original.getUser());
+                correction.setPointProgram(original.getPointProgram());
+                correction.setStorefront(original.getStorefront());
+                correction.setCorrectedTransaction(original);
+                correction.setTransactionType(TransactionType.ADJUST);
+                correction.setPoints(-toRemove);
+                correction.setNote("Reembolso compra online " + integration.getName() + " #" + orderId);
+                correction.setState(TransactionState.DELIVERED);
+                correction = pointTransactionRepository.save(correction);
+                pointLedgerService.reduceLot(original, toRemove);
+            }
+            if (fullyRefunded) {
+                // Inert from now on, and stays so if expiration is re-enabled later (as a full staff reversal does).
+                original.setExpiresAt(null);
+                original.setVoidedAt(OffsetDateTime.now());
+                pointTransactionRepository.save(original);
+            }
+        }
+
+        purchase.setRefundedAmount(refundedAmount);
+        purchase.setRefundedPoints(purchase.getRefundedPoints() + toRemove);
+        OnlinePurchaseRefund record = new OnlinePurchaseRefund();
+        record.setPurchase(purchase);
+        record.setRefundId(refundId);
+        record.setAmount(refundAmount);
+        record.setPoints(toRemove);
+        record.setTransaction(correction);
+        refundRepository.save(record);
+
+        if (correction != null) {
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("integrationId", integration.getId());
+            payload.put("orderId", orderId);
+            payload.put("transactionId", correction.getId());
+            payload.put("correctedTransactionId", original.getId());
+            payload.put("programId", original.getPointProgram().getId());
+            payload.put("points", toRemove);
+            payload.put("amount", refundAmount.toPlainString());
+            payload.put("currency", purchase.getCurrency());
+            // As for the grant: no staff member acted, and the log requires an originating user.
+            UUID userId = purchase.getUser().getId();
+            traceabilityService.record(OperationType.ONLINE_PURCHASE_REFUND, integration.getOrganization().getId(), userId, userId, payload);
+        }
+        return new PurchaseResponse(PurchaseResponse.REFUNDED, toRemove);
+    }
+
+    private void validateRefund(MerchantIntegration integration, RefundedOrder request) {
+        if (request == null || isBlank(request.externalOrderId())) {
+            throw new BadRequestException("Merchant refund missing orderId.", "Falta el número de la compra.");
+        }
+        if (request.externalOrderId().trim().length() > 128 || (request.refundId() != null && request.refundId().trim().length() > 128)) {
+            throw new BadRequestException("Merchant refund field too long.", "Alguno de los datos del reembolso es demasiado largo.");
+        }
+        if (request.amount() != null) {
+            // Without it a retry of a partial refund can't be told from a second refund, so a replayed
+            // (or timed-out and resent) request would take back more points each time. A full refund
+            // needs none: "whatever is left" is naturally idempotent.
+            if (isBlank(request.refundId())) {
+                throw new BadRequestException("Merchant partial refund of order " + request.externalOrderId() + " without a refundId.", "Un reembolso parcial requiere un refundId.");
+            }
+            if (request.amount().setScale(2, RoundingMode.HALF_UP).signum() <= 0 || request.amount().compareTo(new BigDecimal("1000000000")) >= 0) {
+                throw new BadRequestException("Merchant refund with out-of-range amount " + request.amount() + ".", "El monto del reembolso no es válido.");
+            }
+            if (isBlank(request.currency()) || !integration.getCurrency().equalsIgnoreCase(request.currency().trim())) {
+                throw new BadRequestException(
+                    "Merchant refund in " + request.currency() + " but integration " + integration.getId() + " is " + integration.getCurrency() + ".",
+                    "La moneda del reembolso no coincide con la de la integración."
+                );
+            }
+        }
     }
 
     private void validate(MerchantIntegration integration, PaidOrder request) {

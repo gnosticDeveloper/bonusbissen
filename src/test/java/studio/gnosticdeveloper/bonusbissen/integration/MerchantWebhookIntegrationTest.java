@@ -16,8 +16,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import studio.gnosticdeveloper.bonusbissen.dto.request.ClaimRewardRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.response.PointsSummaryResponse;
+import studio.gnosticdeveloper.bonusbissen.entity.Reward;
+import studio.gnosticdeveloper.bonusbissen.service.PointExpirationWorker;
 import studio.gnosticdeveloper.bonusbissen.entity.StaffRole;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 import studio.gnosticdeveloper.bonusbissen.entity.User;
@@ -35,6 +39,12 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserPointProgramRepository userPointProgramRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PointExpirationWorker expirationWorker;
 
     private IntegrationResponse integration;
     private Storefront onlineStorefront;
@@ -84,6 +94,28 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
 
     private static String json(String status, int points) {
         return "{\"status\":\"" + status + "\",\"points\":" + points + "}";
+    }
+
+
+    /** {@code amount} / {@code refundId} null leave those fields out of the body: a full refund, no refund id. */
+    private ResponseEntity<String> postRefund(String orderId, String amount, String refundId) {
+        StringBuilder body = new StringBuilder("{\"event\":\"refund\",\"orderId\":\"" + orderId + "\"");
+        if (amount != null) {
+            body.append(",\"amount\":").append(amount).append(",\"currency\":\"ARS\"");
+        }
+        if (refundId != null) {
+            body.append(",\"refundId\":\"").append(refundId).append("\"");
+        }
+        body.append("}");
+        return post(integration.secret(), integration.keyId(), String.valueOf(Instant.now().getEpochSecond()), body.toString());
+    }
+
+    /** The raw ledger sum, which -- unlike the customer summary -- shows a negative balance. */
+    private long ledger(User user) {
+        return jdbc.queryForObject(
+            "select coalesce(sum(points), 0) from point_transactions where user_id = ? and point_program_id = ?",
+            Long.class, user.getId(), defaultProgram().getId()
+        );
     }
 
     private String uniqueName(String prefix) {
@@ -259,5 +291,178 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
             baseUrl() + "/integrations", HttpMethod.GET, authed(loginEmployee(cashierName, "pw-12345678")), String.class
         );
         assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void fullRefundTakesTheGrantBackOnceAndIsTraced() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r1", name, "12500.50");
+
+        ResponseEntity<String> refund = postRefund("order-r1", null, null);
+
+        assertThat(refund.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(refund.getBody()).isEqualTo(json("REFUNDED", 125));
+        assertThat(ledger(user)).isZero();
+        assertThat(postRefund("order-r1", null, null).getBody()).isEqualTo(json("DUPLICATE", 0));
+        assertThat(ledger(user)).isZero();
+        assertThat(jdbc.queryForObject(
+            "select count(*) from traceability_logs where operation_type = 'online_purchase_refund' and originating_user_id = ?", Integer.class, user.getId()
+        )).isEqualTo(1);
+    }
+
+    @Test
+    void partialRefundsTakeBackProportionallyAndRetriesWithTheSameRefundIdAreNoOps() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r2", name, "10000");
+
+        assertThat(postRefund("order-r2", "2500", "ref-1").getBody()).isEqualTo(json("REFUNDED", 25));
+        assertThat(postRefund("order-r2", "2500", "ref-1").getBody()).isEqualTo(json("DUPLICATE", 25));
+        assertThat(ledger(user)).isEqualTo(75);
+        assertThat(postRefund("order-r2", "2500", "ref-2").getBody()).isEqualTo(json("REFUNDED", 25));
+        assertThat(ledger(user)).isEqualTo(50);
+        // No amount: whatever is left.
+        assertThat(postRefund("order-r2", null, null).getBody()).isEqualTo(json("REFUNDED", 50));
+        assertThat(ledger(user)).isZero();
+    }
+
+    @Test
+    void partialRefundsRoundDownButTheLastOneLandsOnTheExactTotal() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r3", name, "1000"); // 10 points
+
+        // 3 x 333.33 would each be 3.33 points; cumulative flooring gives 3, 3, then the rest.
+        assertThat(postRefund("order-r3", "333.33", "a").getBody()).isEqualTo(json("REFUNDED", 3));
+        assertThat(postRefund("order-r3", "333.33", "b").getBody()).isEqualTo(json("REFUNDED", 3));
+        assertThat(postRefund("order-r3", null, null).getBody()).isEqualTo(json("REFUNDED", 4));
+        assertThat(ledger(user)).isZero();
+    }
+
+    @Test
+    void refundingMoreThanIsLeftIsRejectedAndTakesNothing() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r4", name, "10000");
+
+        assertThat(postRefund("order-r4", "10000.01", "over").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(ledger(user)).isEqualTo(100);
+
+        // Over what is left after an earlier refund, too -- not only over the original amount.
+        assertThat(postRefund("order-r4", "6000", "a").getBody()).isEqualTo(json("REFUNDED", 60));
+        assertThat(postRefund("order-r4", "4000.01", "b").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(ledger(user)).isEqualTo(40);
+        // Exactly what is left is fine.
+        assertThat(postRefund("order-r4", "4000", "c").getBody()).isEqualTo(json("REFUNDED", 40));
+        assertThat(ledger(user)).isZero();
+        // Fully refunded: another refund with an amount is an over-refund, not a quiet DUPLICATE; a true repeat still is one.
+        assertThat(postRefund("order-r4", "1", "d").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(postRefund("order-r4", "4000", "c").getBody()).isEqualTo(json("DUPLICATE", 40));
+        assertThat(ledger(user)).isZero();
+    }
+
+    @Test
+    void partialRefundWithoutARefundIdIsRejectedSoReplaysCannotDrainTheOrder() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r9", name, "10000");
+
+        assertThat(postRefund("order-r9", "1000", null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(ledger(user)).isEqualTo(100);
+
+        // A captured signed request replayed byte for byte inside the timestamp window takes points back once.
+        String body = "{\"event\":\"refund\",\"orderId\":\"order-r9\",\"amount\":1000,\"currency\":\"ARS\",\"refundId\":\"rf-1\"}";
+        String ts = String.valueOf(Instant.now().getEpochSecond());
+        for (int i = 0; i < 5; i++) {
+            assertThat(post(integration.secret(), integration.keyId(), ts, body).getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
+        assertThat(ledger(user)).isEqualTo(90);
+    }
+
+    @Test
+    void anotherIntegrationCannotRefundThisOnesOrder() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r10", name, "10000");
+        IntegrationResponse other = restTemplate.exchange(
+            baseUrl() + "/integrations", HttpMethod.POST,
+            authed(adminToken, new IntegrationCreateRequest("Otra tienda", onlineStorefront.getId(), new BigDecimal("0.01"), "ARS")),
+            IntegrationResponse.class
+        ).getBody();
+
+        String body = "{\"event\":\"refund\",\"orderId\":\"order-r10\"}";
+        ResponseEntity<String> response = post(other.secret(), other.keyId(), String.valueOf(Instant.now().getEpochSecond()), body);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(ledger(user)).isEqualTo(100);
+    }
+
+    @Test
+    void refundForAnOrderWeNeverSawIsA404SoTheSenderCanRetry() {
+        ResponseEntity<String> response = postRefund("order-never-seen", null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isEqualTo(json("UNKNOWN_ORDER", 0));
+    }
+
+    @Test
+    void refundingAPurchaseThatEarnedNothingAnswersRefundedWithZero() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r5", name, "50");
+
+        assertThat(postRefund("order-r5", null, null).getBody()).isEqualTo(json("REFUNDED", 0));
+        assertThat(ledger(user)).isZero();
+    }
+
+    @Test
+    void refundAfterThePointsWereSpentLeavesTheBalanceNegative() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r6", name, "10000");
+        Reward reward = createReward("Premio " + UUID.randomUUID(), 100);
+        ResponseEntity<String> claim = restTemplate.exchange(
+            baseUrl() + "/users/claim-reward", HttpMethod.POST,
+            authed(loginUser(name), new ClaimRewardRequest(user.getId(), reward.getId())), String.class
+        );
+        assertThat(claim.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ledger(user)).isZero();
+
+        assertThat(postRefund("order-r6", null, null).getBody()).isEqualTo(json("REFUNDED", 100));
+
+        assertThat(ledger(user)).isEqualTo(-100);
+    }
+
+    @Test
+    void pointsThatAlreadyExpiredAreNotTakenBackASecondTime() {
+        String name = uniqueName("shopper");
+        User user = createUser(name);
+        postValid("order-r7", name, "10000");
+        jdbc.update(
+            "update point_transactions set expires_at = now() - interval '1 minute' where user_id = ? and transaction_type = 'earn'", user.getId()
+        );
+        expirationWorker.processPair(user.getId(), defaultProgram().getId());
+        assertThat(ledger(user)).isZero();
+
+        assertThat(postRefund("order-r7", null, null).getBody()).isEqualTo(json("REFUNDED", 0));
+
+        assertThat(ledger(user)).isZero();
+    }
+
+    @Test
+    void refundRejectsAnUnknownEventAMismatchedCurrencyAndABadSignature() {
+        String name = uniqueName("shopper");
+        createUser(name);
+        postValid("order-r8", name, "10000");
+        String now = String.valueOf(Instant.now().getEpochSecond());
+
+        assertThat(post(integration.secret(), integration.keyId(), now, "{\"event\":\"chargeback\",\"orderId\":\"order-r8\"}").getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post(integration.secret(), integration.keyId(), now, "{\"event\":\"refund\",\"orderId\":\"order-r8\",\"amount\":10,\"currency\":\"USD\",\"refundId\":\"x\"}").getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post("wrong-secret", integration.keyId(), now, "{\"event\":\"refund\",\"orderId\":\"order-r8\"}").getStatusCode())
+            .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(totalPoints(name)).isEqualTo(100);
     }
 }

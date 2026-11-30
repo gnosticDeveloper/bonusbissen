@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Single inbound door for "an order was paid" notifications, whatever the payment source:
+ * Single inbound door for "an order was paid / refunded" notifications, whatever the payment source:
  * {@code POST /webhooks/{source}} is dispatched to the {@link PaymentEventSource} with that key.
  * Unauthenticated at the Spring Security layer (permitted in SecurityConfig) -- each source
  * authenticates its own sender. Unknown sources and unauthenticated senders both get a bare
@@ -62,8 +62,15 @@ public class WebhookController {
             return ResponseEntity.ok(new PurchaseResponse(PurchaseResponse.IGNORED, 0));
         }
 
-        PurchaseResponse response = purchaseService.credit(payment.get().integrationId(), payment.get().order());
-        log.info("{} webhook (integration={}, order={}) -> {}", source, payment.get().integrationId(), payment.get().order().externalOrderId(), response.status());
+        ReceivedPayment received = payment.get();
+        PurchaseResponse response = switch (received.event()) {
+            case PaidOrder paid -> purchaseService.credit(received.integrationId(), paid);
+            case RefundedOrder refund -> purchaseService.refund(received.integrationId(), refund);
+        };
+        log.info("{} webhook (integration={}, order={}) -> {}", source, received.integrationId(), received.event().externalOrderId(), response.status());
+        if (PurchaseResponse.UNKNOWN_ORDER.equals(response.status())) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
         return ResponseEntity.ok(response);
     }
 }

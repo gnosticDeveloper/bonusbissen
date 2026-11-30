@@ -9,6 +9,7 @@ public sealed interface TraceabilityDetails
         UserCreateDetails,
         PointsGrantDetails,
         OnlinePurchaseGrantDetails,
+        OnlinePurchaseRefundDetails,
         PointsCorrectionDetails,
         RewardClaimDetails,
         ExchangeVerifyDetails,

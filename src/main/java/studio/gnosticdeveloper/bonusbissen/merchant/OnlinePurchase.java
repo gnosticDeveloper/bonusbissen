@@ -42,6 +42,12 @@ public class OnlinePurchase {
     @Column(nullable = false)
     private int points;
 
+    @Column(name = "refunded_amount", nullable = false, precision = 14, scale = 2)
+    private BigDecimal refundedAmount = BigDecimal.ZERO;
+
+    @Column(name = "refunded_points", nullable = false)
+    private int refundedPoints;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "transaction_id")
     private PointTransaction transaction;
