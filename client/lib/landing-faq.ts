@@ -6,8 +6,28 @@ export interface FaqEntry {
 /** Preguntas frecuentes de la landing (`/`). Agregá entradas acá; el acordeón las muestra en este orden. */
 export const landingFaq: FaqEntry[] = [
   {
-    question: "¿Qué es BonusBissen?",
+    question: "¿Necesito instalar algún programa?",
     answer:
-      "BonusBissen es una plataforma de fidelización para negocios: tus clientes suman puntos con cada visita y los canjean por recompensas que vos elegís. (Respuesta provisoria.)",
+      "Sin definir.",
+  },
+  {
+    question: "¿Puedo elegir mis propias recompensas?",
+    answer:
+      "Sin definir.",
+  },
+  {
+    question: "¿Cómo se incorpora a mi negocio?",
+    answer:
+      "Sin definir.",
+  },
+  {
+    question: "¿Cuánto cuesta el servicio?",
+    answer:
+      "Sin definir.",
+  },
+  {
+    question: "¿Qué soporte recibo?",
+    answer:
+      "Sin definir.",
   },
 ];

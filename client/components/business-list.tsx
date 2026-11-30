@@ -8,6 +8,7 @@ import { Carousel } from "./carousel";
 import Link from "next/link";
 import { formatNumber } from "@/lib/helpers/format";
 import { useUser } from "@/providers/user-provider";
+import { rewardHref } from "@/lib/helpers/reward-link";
 
 interface BusinessListProps {
   businesses: Business[];
@@ -73,7 +74,20 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
 
             <Carousel
               items={storefront.rewards}
-              renderItem={(reward) => <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />}
+              renderItem={(reward) => (
+                <Link
+                  href={rewardHref(storefront.id, reward.id, isMember)}
+                  draggable={false}
+                  aria-label={
+                    isMember
+                      ? `Canjear ${reward.title} en ${storefront.orgName}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}`
+                      : `${reward.title}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}. Sumate a ${storefront.orgName} para canjearla`
+                  }
+                  className="block outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground/70"
+                >
+                  <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />
+                </Link>
+              )}
             />
 
             <div className="px-5 pt-3">
