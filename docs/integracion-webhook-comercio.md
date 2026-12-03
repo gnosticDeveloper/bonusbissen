@@ -167,6 +167,41 @@ def notificar_compra(pedido):
     )
 ```
 
+### Lotes (varias compras en una sola llamada)
+
+Si tenés muchas notificaciones acumuladas, podés mandarlas juntas a **la misma URL, con los mismos headers y una sola firma sobre el body completo**. En vez de un pedido, el body lleva `orders`: una lista de hasta **300** pedidos, cada uno con la misma forma que arriba (compras y reembolsos pueden ir mezclados).
+
+```json
+{
+  "orders": [
+    { "orderId": "ORD-1001", "identifier": "ana", "amount": 1500.00, "currency": "ARS" },
+    { "event": "refund", "orderId": "ORD-0990" }
+  ]
+}
+```
+
+La respuesta es `200` y trae **un resultado por pedido, en el mismo orden**, así sabés cuáles quedaron notificados:
+
+```json
+{
+  "results": [
+    { "orderId": "ORD-1001", "event": "paid", "status": "CREDITED", "points": 15, "error": null },
+    { "orderId": "ORD-0990", "event": "refund", "status": "REFUNDED", "points": 4, "error": null }
+  ],
+  "processed": 2,
+  "ignored": 0
+}
+```
+
+- Cada pedido se procesa **por separado**: uno inválido no afecta a los demás. Queda con `status: "REJECTED"` y el motivo en `error`; los demás estados son los de la sección 4. Un reembolso de un pedido desconocido figura como `UNKNOWN_ORDER` dentro del lote (el lote igual responde `200`).
+- **Solo se toman los primeros 300 pedidos.** Si mandás más, el resto **no se mira**: `ignored` dice cuántos fueron y tenés que reenviarlos en otro lote.
+- Si la llamada falla por red o timeout, **reenviá el lote entero**: cada pedido es idempotente y los ya acreditados vuelven como `DUPLICATE`.
+- Un body que supere los 128 KB se rechaza antes de llegar a BonusBissen (`413`); con 300 pedidos normales hay margen de sobra.
+
+### Límite de uso
+
+Cada integración puede enviar hasta **600 pedidos por minuto** (un lote de N pedidos cuenta como N). Pasado el límite la respuesta es `429` con el header `Retry-After` (segundos) y cuerpo `{"status":"RATE_LIMITED","points":0}`, y **no se procesa nada** de esa llamada. Esperá lo que indica `Retry-After` y reenviá. Es un límite pensado para ráfagas razonables; si necesitás más, avisanos.
+
 ## 4. Respuestas
 
 Éxito (`200`), con cuerpo `{"status": "...", "points": N}`:
@@ -187,7 +222,8 @@ Errores:
 | `404` | Reembolso de un `orderId` que BonusBissen no tiene (cuerpo `{"status":"UNKNOWN_ORDER","points":0}`). Puede pasar si el reembolso llega antes que la compra o si la compra nunca se acreditó. | Sí, con backoff: se resuelve cuando llegue la compra. Si nunca llegó, no hay nada que descontar. |
 | `400` | Body inválido, faltan campos, monto fuera de rango, **moneda distinta a la de la integración** o un reembolso **mayor al monto que queda** de la compra. | No. Corregí el pedido. |
 | `402` | La suscripción del comercio está vencida. | No hasta que el comercio regularice. Guardá el pedido y reintentá luego. |
-| `408` / `425` / `429` | Temporal. | Sí, con backoff (respetá `Retry-After`). |
+| `408` / `425` | Temporal. | Sí, con backoff. |
+| `429` | Superaste el límite de pedidos por minuto de tu integración. No se procesó nada. | Sí: esperá `Retry-After` segundos. |
 | `5xx` o error de red/timeout | Falla temporal del servicio. | **Sí**, con backoff. |
 
 ## 5. Idempotencia y reintentos (lo más importante)

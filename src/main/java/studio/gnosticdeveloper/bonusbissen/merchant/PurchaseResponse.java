@@ -15,4 +15,6 @@ public record PurchaseResponse(String status, int points) {
     public static final String IGNORED = "IGNORED";
     public static final String REFUNDED = "REFUNDED";
     public static final String UNKNOWN_ORDER = "UNKNOWN_ORDER";
+    public static final String RATE_LIMITED = "RATE_LIMITED";
+    public static final String REJECTED = "REJECTED";
 }

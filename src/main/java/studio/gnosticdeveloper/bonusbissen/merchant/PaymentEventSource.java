@@ -17,7 +17,7 @@ public interface PaymentEventSource {
     String key();
 
     /**
-     * Authenticates the notification and extracts the paid order it describes.
+     * Authenticates the notification and extracts the payment events it describes (one, or a batch).
      *
      * @return empty for an authentic notification that is nothing to credit (e.g. an order that
      *         isn't paid yet) -- acknowledged, not retried

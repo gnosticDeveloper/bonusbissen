@@ -1,5 +1,12 @@
 package studio.gnosticdeveloper.bonusbissen.integration;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -120,6 +127,155 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
 
     private String uniqueName(String prefix) {
         return prefix + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** A plain JDK client: the one behind TestRestTemplate honors Retry-After and retries a 429 by itself. */
+    private HttpResponse<String> postNoRetry(String secret, String keyId, String body) throws Exception {
+        String timestamp = String.valueOf(Instant.now().getEpochSecond());
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + WEBHOOK))
+            .header("Content-Type", "application/json")
+            .header("X-BB-Key-Id", keyId)
+            .header("X-BB-Timestamp", timestamp)
+            .header("X-BB-Signature", MerchantSignatureVerifier.sign(secret, timestamp, body))
+            .POST(BodyPublishers.ofString(body))
+            .build();
+        return HttpClient.newHttpClient().send(request, BodyHandlers.ofString());
+    }
+
+    private static String batchBody(String... orders) {
+        return "{\"orders\":[" + String.join(",", orders) + "]}";
+    }
+
+    private ResponseEntity<String> postBatch(String... orders) {
+        String body = "{\"orders\":[" + String.join(",", orders) + "]}";
+        return post(integration.secret(), integration.keyId(), String.valueOf(Instant.now().getEpochSecond()), body);
+    }
+
+    private static String order(String orderId, String identifier, String amount) {
+        return "{\"orderId\":\"" + orderId + "\",\"identifier\":\"" + identifier + "\",\"amount\":" + amount + ",\"currency\":\"ARS\"}";
+    }
+
+    private long purchasesRecorded() {
+        return jdbc.queryForObject("select count(*) from online_purchases where integration_id = ?", Long.class, integration.id());
+    }
+
+    @Test
+    void batchAnswersEachOrderOnItsOwnAndOneBadOrderDoesNotSinkTheRest() throws Exception {
+        String a = uniqueName("shopper");
+        String b = uniqueName("shopper");
+        createUser(a);
+        createUser(b);
+        postValid("b-old", a, "10000"); // credited before the batch, to refund and to repeat inside it
+
+        ResponseEntity<String> response = postBatch(
+            order("b-1", a, "10000"),
+            order("b-2", "nobody-" + UUID.randomUUID(), "5000"),
+            order("b-old", a, "10000"),
+            order("b-3", b, "-5"),
+            "{\"event\":\"refund\",\"orderId\":\"b-old\"}",
+            "\"not an order\"",
+            order("b-4", b, "20000")
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var body = new ObjectMapper().readTree(response.getBody());
+        assertThat(body.get("processed").asInt()).isEqualTo(7);
+        assertThat(body.get("ignored").asInt()).isZero();
+        var results = body.get("results");
+        assertThat(results.get(0).get("status").asString()).isEqualTo("CREDITED");
+        assertThat(results.get(0).get("points").asInt()).isEqualTo(100);
+        assertThat(results.get(1).get("status").asString()).isEqualTo("UNMATCHED");
+        assertThat(results.get(2).get("status").asString()).isEqualTo("DUPLICATE");
+        assertThat(results.get(3).get("status").asString()).isEqualTo("REJECTED");
+        assertThat(results.get(3).get("orderId").asString()).isEqualTo("b-3");
+        assertThat(results.get(3).get("error").asString()).isNotBlank();
+        assertThat(results.get(4).get("event").asString()).isEqualTo("refund");
+        assertThat(results.get(4).get("status").asString()).isEqualTo("REFUNDED");
+        assertThat(results.get(5).get("status").asString()).isEqualTo("REJECTED");
+        assertThat(results.get(6).get("status").asString()).isEqualTo("CREDITED");
+        assertThat(totalPoints(a)).isEqualTo(100); // b-old taken back, b-1 credited
+        assertThat(totalPoints(b)).isEqualTo(200);
+    }
+
+    @Test
+    void batchOnlyTakesTheFirst300OrdersAndCountsTheRestAsIgnored() throws Exception {
+        String name = uniqueName("shopper");
+        createUser(name);
+        String[] orders = new String[302];
+        for (int i = 0; i < orders.length; i++) {
+            orders[i] = order("many-" + i, name, "100");
+        }
+
+        ResponseEntity<String> response = postBatch(orders);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var body = new ObjectMapper().readTree(response.getBody());
+        assertThat(body.get("processed").asInt()).isEqualTo(300);
+        assertThat(body.get("ignored").asInt()).isEqualTo(2);
+        assertThat(body.get("results").size()).isEqualTo(300);
+        assertThat(purchasesRecorded()).isEqualTo(300);
+        assertThat(postValid("many-301", name, "100").getBody()).isEqualTo(json("CREDITED", 1)); // never seen, so not a duplicate
+    }
+
+    @Test
+    void retriedBatchIsIdempotent() {
+        String name = uniqueName("shopper");
+        createUser(name);
+        postBatch(order("r-1", name, "10000"), order("r-2", name, "10000"));
+
+        ResponseEntity<String> again = postBatch(order("r-1", name, "10000"), order("r-2", name, "10000"));
+
+        assertThat(again.getBody()).contains("DUPLICATE").doesNotContain("CREDITED");
+        assertThat(totalPoints(name)).isEqualTo(200);
+    }
+
+    @Test
+    void emptyBatchIsRejected() {
+        assertThat(postBatch().getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void singleOrderRequestsKeepWorkingExactlyAsBefore() {
+        String name = uniqueName("shopper");
+        createUser(name);
+
+        assertThat(postValid("s-1", name, "10000").getBody()).isEqualTo(json("CREDITED", 100));
+        assertThat(postRefund("unknown-order", null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void integrationOverItsRateLimitGets429WithRetryAfterAndNothingIsProcessed() throws Exception {
+        String name = uniqueName("shopper");
+        createUser(name);
+        jdbc.update("update merchant_integrations set rate_limit_per_minute = 3 where id = ?", integration.id());
+
+        assertThat(postNoRetry(integration.secret(), integration.keyId(), batchBody(order("rl-1", name, "10000"), order("rl-2", name, "10000"))).statusCode()).isEqualTo(200);
+        var blocked = postNoRetry(integration.secret(), integration.keyId(), batchBody(order("rl-3", name, "10000"), order("rl-4", name, "10000"))); // 1 left, costs 2
+
+        assertThat(blocked.statusCode()).isEqualTo(429);
+        assertThat(blocked.headers().firstValue("Retry-After")).isPresent();
+        assertThat(blocked.body()).isEqualTo(json("RATE_LIMITED", 0));
+        assertThat(purchasesRecorded()).isEqualTo(2);
+        var single = postNoRetry(integration.secret(), integration.keyId(), order("rl-5", name, "10000")); // the refused batch took nothing
+        assertThat(single.statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void oneIntegrationBeingLimitedDoesNotAffectAnother() throws Exception {
+        String name = uniqueName("shopper");
+        createUser(name);
+        jdbc.update("update merchant_integrations set rate_limit_per_minute = 1 where id = ?", integration.id());
+        assertThat(postNoRetry(integration.secret(), integration.keyId(), order("lim-1", name, "10000")).statusCode()).isEqualTo(200);
+        assertThat(postNoRetry(integration.secret(), integration.keyId(), order("lim-2", name, "10000")).statusCode()).isEqualTo(429);
+
+        ResponseEntity<IntegrationResponse> other = restTemplate.exchange(
+            baseUrl() + "/integrations", HttpMethod.POST,
+            authed(adminToken, new IntegrationCreateRequest("Otra", onlineStorefront.getId(), new BigDecimal("0.01"), "ARS")),
+            IntegrationResponse.class
+        );
+        var fromOther = postNoRetry(other.getBody().secret(), other.getBody().keyId(), order("lim-3", name, "10000"));
+
+        assertThat(fromOther.statusCode()).isEqualTo(200);
     }
 
     @Test

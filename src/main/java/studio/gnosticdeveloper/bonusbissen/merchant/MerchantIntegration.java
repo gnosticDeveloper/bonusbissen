@@ -50,6 +50,10 @@ public class MerchantIntegration {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    /** Orders per minute this integration may send; a batch of N orders costs N. */
+    @Column(name = "rate_limit_per_minute", nullable = false)
+    private int rateLimitPerMinute = 600;
+
     @Column(nullable = false)
     private boolean active = true;
 

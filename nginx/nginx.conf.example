@@ -60,11 +60,12 @@ http {
 
         # Payment-source notifications crediting points (see WebhookController): one
         # path segment per source, listed explicitly so unknown paths never reach the
-        # backend. Same treatment as the Mercado Pago route: small body cap, and each
+        # backend. Same treatment as the Mercado Pago route: small body cap (large enough
+        # for a 300-order batch), and each
         # source authenticates its own sender -- nothing here is trusted. Add new
         # sources (pix, modo, ...) to the alternation.
         location ~ ^/webhooks/(merchant)$ {
-            client_max_body_size 16k;
+            client_max_body_size 128k; # a batch is up to 300 orders; the backend ignores the rest
             proxy_pass http://backend:8080;
             proxy_http_version 1.1;
             proxy_set_header Host $http_host;

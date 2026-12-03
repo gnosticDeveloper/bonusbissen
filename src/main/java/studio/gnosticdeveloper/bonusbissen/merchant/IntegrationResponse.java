@@ -13,6 +13,7 @@ public record IntegrationResponse(
     String keyId,
     BigDecimal pointsPerUnit,
     String currency,
+    int rateLimitPerMinute,
     boolean active,
     OffsetDateTime createdAt,
     String secret
@@ -20,7 +21,7 @@ public record IntegrationResponse(
     public static IntegrationResponse from(MerchantIntegration i, String secret) {
         return new IntegrationResponse(
             i.getId(), i.getName(), i.getProvider(), i.getStorefront().getId(), i.getKeyId(),
-            i.getPointsPerUnit(), i.getCurrency(), i.isActive(), i.getCreatedAt(), secret
+            i.getPointsPerUnit(), i.getCurrency(), i.getRateLimitPerMinute(), i.isActive(), i.getCreatedAt(), secret
         );
     }
 }
