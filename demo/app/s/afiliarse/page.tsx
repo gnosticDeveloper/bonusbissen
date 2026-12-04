@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DemoDock } from "@/components/demo-dock";
 import { LandingParticles } from "@/components/landing-particles";
@@ -12,6 +12,8 @@ import { Spinner } from "@/components/spinner";
 import { getStorefrontDiscoverInfoSync, joinStorefront } from "@/lib/demo/actions";
 import { currentCustomer, isMemberOfStorefront, useDemoState } from "@/lib/demo/store";
 import { CARD_PALETTES, pickCardVariant } from "@/lib/helpers/color";
+import { formatNumber } from "@/lib/helpers/format";
+import { parseRewardParam, rewardHref, REWARD_PARAM } from "@/lib/helpers/reward-link";
 
 export default function AfiliarsePage() {
   return (
@@ -23,19 +25,28 @@ export default function AfiliarsePage() {
 
 function AfiliarseView() {
   const router = useRouter();
-  const storefrontId = useSearchParams().get("local") ?? "";
+  const searchParams = useSearchParams();
+  const storefrontId = searchParams.get("local") ?? "";
+  // The reward tapped on /b or /descubrir, if the user came from one.
+  const rewardId = parseRewardParam(searchParams.get(REWARD_PARAM));
   const state = useDemoState();
   const customer = state ? currentCustomer(state) : null;
   const storefront = state ? getStorefrontDiscoverInfoSync(state, storefrontId) : null;
   const isMember = Boolean(state && customer && isMemberOfStorefront(state, customer.id, storefrontId));
+  const reward =
+    state && storefront?.programId && rewardId
+      ? (state.rewards.find((item) => item.id === rewardId && item.programId === storefront.programId && item.active) ?? null)
+      : null;
+  // Joining with a reward in hand lands on that reward's claim sheet instead of the storefront home.
+  const destination = rewardId ? rewardHref(storefrontId, rewardId, true) : `/s/inicio?local=${encodeURIComponent(storefrontId)}`;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!state) return;
     if (!storefront) router.replace("/b");
-    else if (isMember) router.replace(`/s/inicio?local=${encodeURIComponent(storefrontId)}`);
-  }, [state, storefront, isMember, storefrontId, router]);
+    else if (isMember) router.replace(destination);
+  }, [state, storefront, isMember, destination, router]);
 
   if (!state || !storefront || isMember) {
     return (
@@ -48,7 +59,9 @@ function AfiliarseView() {
 
   function handleJoin() {
     if (!customer) {
-      router.push(`/sign-in?joinTo=${encodeURIComponent(storefrontId)}`);
+      const params = new URLSearchParams({ joinTo: storefrontId });
+      if (rewardId) params.set(REWARD_PARAM, rewardId);
+      router.push(`/sign-in?${params}`);
       return;
     }
 
@@ -56,7 +69,7 @@ function AfiliarseView() {
     startTransition(async () => {
       const result = await joinStorefront(storefrontId);
       if (!result.ok) setError(result.error);
-      else router.push(`/s/inicio?local=${encodeURIComponent(storefrontId)}`);
+      else router.push(destination);
     });
   }
 
@@ -103,6 +116,8 @@ function AfiliarseView() {
               <span className="underline decoration-(--storefront-color) decoration-2 underline-offset-4">{storefront.pointLabel ?? "puntos"}</span>?
             </h1>
           </div>
+
+          {reward && <RewardPreview reward={reward} pointLabel={storefront.pointLabel ?? "puntos"} />}
         </div>
 
         <div className="flex flex-col gap-3 pb-1">
@@ -157,5 +172,33 @@ function AfiliarseView() {
         ]}
       />
     </main>
+  );
+}
+
+/** The reward that brought the user here: the concrete reason to join. */
+function RewardPreview({ reward, pointLabel }: { reward: { title: string; costPoints: number; imageUrl: string | null }; pointLabel: string }) {
+  return (
+    <section
+      aria-label="Recompensa elegida"
+      className="flex w-full items-center gap-3.5 rounded-[20px] border bg-card p-3 text-left"
+      style={{ borderColor: "var(--storefront-border)" }}
+    >
+      {reward.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={reward.imageUrl} alt="" className="size-16 shrink-0 rounded-[14px] bg-background object-cover" />
+      ) : (
+        <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-[14px] bg-(--storefront-soft) text-foreground">
+          <Gift className="size-6" />
+        </span>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-semibold tracking-[0.08em] text-foreground/75 uppercase">Sumate para canjear</p>
+        <p className="mt-0.5 truncate text-base font-semibold text-foreground">{reward.title}</p>
+        <p className="text-sm text-foreground/80 tabular-nums">
+          {formatNumber(reward.costPoints)} {pointLabel}
+        </p>
+      </div>
+    </section>
   );
 }

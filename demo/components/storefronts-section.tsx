@@ -122,7 +122,10 @@ function SubmitButton({ isEdit }: { isEdit: boolean }) {
 function StorefrontForm({ storefront, onDone }: { storefront?: Storefront; onDone: () => void }) {
   const notify = useToast();
   const isEdit = !!storefront;
-  const [online, setOnline] = useState(storefront?.online ?? false);
+  // Online storefronts are not supported yet, so the form has no choice: new ones
+  // are physical. An existing online storefront keeps its value on edit instead
+  // of being silently turned into a physical one without an address.
+  const online = storefront?.online ?? false;
   const [active, setActive] = useState(storefront?.active ?? true);
   const [, formAction] = useActionState(async (_prev: FormState, formData: FormData): Promise<FormState> => {
     const input = {
@@ -151,25 +154,6 @@ function StorefrontForm({ storefront, onDone }: { storefront?: Storefront; onDon
       <Field label="Nombre" htmlFor="sf-name" required>
         <Input defaultValue={storefront?.name} id="sf-name" name="name" placeholder="Café Aurora — Centro" />
       </Field>
-
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5">
-        <Button
-          type="button"
-          onClick={() => setOnline(false)}
-          variant={!online ? "default" : "ghost"}
-          className={`h-10 rounded-xl text-xs font-semibold ${!online ? "bg-primary text-primary-foreground hover:bg-primary/90" : "text-foreground/80"}`}
-        >
-          <MapPin className="size-4" /> Física
-        </Button>
-        <Button
-          type="button"
-          onClick={() => setOnline(true)}
-          variant={online ? "default" : "ghost"}
-          className={`h-10 rounded-xl text-xs font-semibold ${online ? "bg-primary text-primary-foreground hover:bg-primary/90" : "text-foreground/80"}`}
-        >
-          <Globe className="size-4" /> Online
-        </Button>
-      </div>
 
       {!online && (
         <AddressSelector initialProvince={storefront?.province ?? undefined} initialCity={storefront?.city ?? undefined} initialAddress={storefront?.address ?? undefined} />
