@@ -18,7 +18,7 @@ export function StorefrontsSection({ storefronts, className }: { storefronts: Ac
   const openCreate = () =>
     open(<StorefrontForm onDone={close} />, {
       title: "Nueva sucursal",
-      description: "Cargá un local físico o una tienda online donde tus clientes puedan sumar puntos.",
+      description: "Cargá un local físico donde tus clientes puedan sumar puntos.",
     });
 
   const openEdit = (sf: Storefront) =>

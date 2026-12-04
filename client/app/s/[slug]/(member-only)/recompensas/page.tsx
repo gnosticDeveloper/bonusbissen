@@ -9,6 +9,8 @@ import { CompactHeader } from "../_components/compact-header";
 import { FilterLinks } from "../_components/filter-links";
 import { RewardListCard } from "../_components/reward-list-card";
 import { getStorefrontRewards } from "./actions";
+import { OpenRewardFromUrl } from "../_components/open-reward-from-url";
+import { parseRewardParam } from "@/lib/helpers/reward-link";
 
 function emptyCopy(filter: RewardFilter, overview: RewardOverview, pointLabel: string) {
   if (filter === "canjeables") {
@@ -28,10 +30,11 @@ export default async function MemberOnlyRewardsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtro?: string | string[] }>;
+  searchParams: Promise<{ filtro?: string | string[]; recompensa?: string | string[] }>;
 }) {
   const { slug: storefrontId } = await params;
-  const { filtro } = await searchParams;
+  const { filtro, recompensa } = await searchParams;
+  const openRewardId = parseRewardParam(recompensa);
 
   const [storefront, pointsResult, rewardsResult] = await Promise.all([
     getStorefrontDiscoverInfo(storefrontId),
@@ -66,6 +69,16 @@ export default async function MemberOnlyRewardsPage({
         />
       ) : (
         <ErrorState icon={Gift} title="No pudimos cargar las recompensas" />
+      )}
+
+      {openRewardId && (
+        <OpenRewardFromUrl
+          rewardId={openRewardId}
+          rewards={rewardsResult.ok ? rewardsResult.data.items : null}
+          points={points}
+          pointLabel={pointLabel}
+          brandColor={storefront.color}
+        />
       )}
     </main>
   );

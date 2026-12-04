@@ -36,6 +36,11 @@ public class BillingPlan {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** The plan this one builds on: its features are inherited, so this plan only stores what it adds or overrides. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "includes_plan_id")
+    private BillingPlan includesPlan;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 

@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { AddressSelector } from "@/components/address-selector";
+import { PasswordInput } from "@/components/password-input";
 import { Autocomplete } from "@/components/autocomplete-input";
 import { getAllOrganizations, type OrganizationOption } from "@/app/d/sign-in/actions";
 import type { ActionResult } from "@/lib/api";
@@ -214,7 +215,8 @@ export function Onboarding({ initial, progressStore, recoverAccount = false }: {
       const form = event.currentTarget;
       const data = new FormData(form);
       // Passwords exist only for this request; never keep them in state or browser storage.
-      form.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input) => {
+      // Matched by data attribute too: a password the user chose to show is type="text".
+      form.querySelectorAll<HTMLInputElement>('input[type="password"], input[data-password]').forEach((input) => {
         input.value = "";
       });
       run(() => action(data));
@@ -257,7 +259,9 @@ export function Onboarding({ initial, progressStore, recoverAccount = false }: {
             </Field>
           )}
           <TextField name="identifier" label="Nombre de usuario" autoComplete="username" />
-          <TextField name="password" label="Contraseña" type="password" autoComplete="current-password" maxLength={256} />
+          <Field label="Contraseña" htmlFor="onboarding-admin-password" required>
+            <PasswordInput id="onboarding-admin-password" name="password" autoComplete="current-password" required maxLength={256} />
+          </Field>
         </>,
         "Ingresar a mi negocio",
       )}
@@ -368,14 +372,17 @@ export function Onboarding({ initial, progressStore, recoverAccount = false }: {
                           ) : (
                             <TextField name="identifier" label="Usuario o email" autoComplete="username" />
                           )}
-                          <TextField
-                            name="password"
-                            label="Contraseña"
-                            type="password"
-                            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-                            maxLength={mode === "sign-up" ? 72 : 256}
-                          />
-                          {mode === "sign-up" && <p className="text-xs">Usá entre 8 y 72 caracteres, con mayúscula, minúscula, número y símbolo.</p>}
+                          <Field label="Contraseña" htmlFor="onboarding-password" required>
+                            <PasswordInput
+                              key={mode}
+                              id="onboarding-password"
+                              name="password"
+                              required
+                              autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+                              maxLength={mode === "sign-up" ? 72 : 256}
+                              withRequirements={mode === "sign-up"}
+                            />
+                          </Field>
                         </>,
                         mode === "sign-up" ? "Crear mi cuenta" : "Ingresar",
                       )}

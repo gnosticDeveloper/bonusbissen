@@ -46,7 +46,7 @@ const STOREFRONT_NAV: NavItem[] = [
 /** Rutas de organización (grupo `(admin-only)`): configuración y administración global. */
 const ORGANIZATION_NAV: NavItem[] = [
   { id: "organization", label: "Mi negocio", icon: Building2, roles: [UserRole.ADMIN], url: "/mi-negocio", available: true, show: true } as const,
-  { id: "billing", label: "Facturación", icon: ReceiptText, roles: [UserRole.ADMIN], url: "/facturacion", available: true, show: true } as const,
+  { id: "billing", label: "Plan y facturación", icon: ReceiptText, roles: [UserRole.ADMIN], url: "/facturacion", available: true, show: true } as const,
   { id: "employees", label: "Empleados", icon: UserRoundGroup, roles: [UserRole.ADMIN], url: "/empleados", available: true, show: true } as const,
   { id: "gallery", label: "Galeria", icon: Images, roles: [UserRole.ADMIN], url: "#", available: false, show: false } as const,
   { id: "audit", label: "Auditoría", icon: ShieldAlert, roles: [UserRole.ADMIN], url: "/auditoria", available: true, show: true } as const,
@@ -158,7 +158,7 @@ export default function Sidebar({ sections, onNavigate, orgId, collapsed = false
                         <span
                           aria-hidden="true"
                           data-guide={`nav-badge-${item.id}`}
-                          className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-amber-950"
+                          className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] leading-none text-amber-950 font-bold"
                         >
                           {badgeText(badge)}
                         </span>
@@ -178,7 +178,7 @@ export default function Sidebar({ sections, onNavigate, orgId, collapsed = false
                       <span
                         aria-hidden="true"
                         data-guide={`nav-badge-${item.id}`}
-                        className="ml-auto mr-2 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold leading-none text-amber-950"
+                        className="ml-auto mr-2 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-none text-amber-950"
                       >
                         {badgeText(badge)}
                       </span>

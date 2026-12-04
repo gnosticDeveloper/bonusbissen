@@ -34,6 +34,8 @@ export type UserInfo = {
   username: string;
   email: string;
   emailVerified: boolean;
+  /** Every storefront of every point program the user has joined (membership is per program). */
+  storefrontIds: string[];
   avatarUrl?: string | null;
 };
 
@@ -47,6 +49,5 @@ export type Membership = {
 };
 
 export type PointsResponse = {
-  summary: { totalPoints: number };
   memberships: Membership[];
 };

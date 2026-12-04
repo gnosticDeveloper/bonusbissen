@@ -2,10 +2,8 @@ package studio.gnosticdeveloper.bonusbissen.dto.response;
 
 import java.util.List;
 
-/** Mirrors {@code PointsResponse} / {@code Membership} in client/lib/definitions.ts. */
-public record PointsSummaryResponse(Summary summary, List<Membership> memberships) {
-
-    public record Summary(long totalPoints) {}
+/** Mirrors {@code PointsResponse} / {@code Membership} in client/lib/types/customer.ts. */
+public record PointsSummaryResponse(List<Membership> memberships) {
 
     public record Membership(
         String id,

@@ -9,6 +9,8 @@ import { BrandLockup } from "@/components/brand";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { Spinner } from "@/components/spinner";
 import { buildAuthQueryString, completeAuthRedirect } from "@/lib/helpers/auth-redirect";
+import { PasswordHelp } from "@/components/password-help";
+import { checkPassword } from "@/schemas/user";
 
 export default function SignUpPage() {
   return (
@@ -120,6 +122,7 @@ function SignUpForm() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Contraseña"
             autoComplete="new-password"
+            aria-describedby="sign-up-password-help"
             required
             className="h-13 w-full border-0 bg-transparent text-[13px] text-foreground outline-none"
           />
@@ -132,6 +135,7 @@ function SignUpForm() {
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </label>
+        <PasswordHelp id="sign-up-password-help" checks={checkPassword(password)} className="px-1" />
 
         {error && <p role="alert" className="rounded-lg bg-red-600 px-3 py-2 text-[11px] text-white">{error}</p>}
 
