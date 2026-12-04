@@ -123,6 +123,33 @@ async function handleOnboarding(request: NextRequest) {
   return withNoStore(response);
 }
 
+/**
+ * The landing is public, but it shows the signed-in customer's account menu. Renew
+ * an expired (or missing) customer access token only when its refresh cookie
+ * exists, and never redirect or fail the page: whatever happens, the visitor still
+ * gets the landing, signed in or anonymous. The dashboard session is left alone
+ * because the landing never reads it.
+ */
+async function handleLanding(request: NextRequest) {
+  const token = request.cookies.get(sessionCookies.customer.access)?.value;
+  const status = token ? (await checkSession(token, "customer")).status : null;
+  // "unavailable" is a missing verification key, not a bad session: keep the
+  // cookies; the page simply renders anonymously this time.
+  if (status === "valid" || status === "unavailable") return NextResponse.next();
+  // A token that does not verify is never renewed. Drop it so the page doesn't read it.
+  if (status === "invalid") return rejectSession(request, "customer", true);
+
+  const restored = await restoreSession(request, "customer", undefined, true);
+  if (!restored) return NextResponse.next();
+  if (restored.status === 200) return restored;
+
+  // A temporary failure (503). Serve the landing anyway, keeping any cookie the
+  // attempt already rotated: dropping it would replay the old one later.
+  const response = NextResponse.next();
+  for (const cookie of restored.cookies.getAll()) response.cookies.set(cookie);
+  return withNoStore(response);
+}
+
 /** Rutas de auth del cliente (sign-in, sign-up): con una sesión válida no tiene sentido mostrarlas. */
 async function handleCustomerAuthPage(request: NextRequest) {
   // Server Action POSTs (signIn, signUp, y joinStorefront disparado
@@ -172,9 +199,11 @@ async function handleProtectedRoute(request: NextRequest, area: SessionArea) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // La landing es pública incluso con una sesión vencida. No incluir "/"
-  // en la lista de prefijos: eso abriría también las rutas privadas.
-  if (pathname === "/" || pathname === "/billing") return NextResponse.next();
+  // La landing es pública incluso con una sesión vencida: solo renueva la sesión
+  // del cliente si hay refresh token, sin redirigir nunca. No incluir "/" en la
+  // lista de prefijos: eso abriría también las rutas privadas.
+  if (pathname === "/") return handleLanding(request);
+  if (pathname === "/billing") return NextResponse.next();
   if (AFILIARSE_PATTERN.test(pathname)) return handleAfiliarse(request);
   if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) return handleOnboarding(request);
   if (ALWAYS_PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();

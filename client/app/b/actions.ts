@@ -1,7 +1,7 @@
 "use server";
 
 import { clearAllSessions } from "@/lib/auth/refresh";
-import { ActionResult, publicRequest, request } from "@/lib/api";
+import { ActionResult, optionalCustomerRequest, publicRequest, request } from "@/lib/api";
 import { Location, Business } from "@/lib/types/business";
 import { PagedResponse } from "@/lib/types/paging";
 import { PointsResponse } from "@/lib/types/customer";
@@ -33,7 +33,8 @@ export async function getBusinesses({ page = 0, size = 10, city }: GetBusinesses
   params.append("size", size.toString());
   if (city) params.append("city", city);
 
-  return publicRequest<PagedResponse<Business>>(`/discover/storefronts?${params.toString()}`);
+  // With a customer session the backend fills in the viewer's balance on each card.
+  return optionalCustomerRequest<PagedResponse<Business>>(`/discover/storefronts?${params.toString()}`);
 }
 
 export async function getLocations(): Promise<ActionResult<Location[]>> {

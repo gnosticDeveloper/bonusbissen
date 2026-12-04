@@ -47,16 +47,77 @@ function request(path: string, cookies: Record<string, string> = {}, action = fa
   });
 }
 
-test("landing stays public without refreshing unrelated sessions", async () => {
+test("billing return stays public without refreshing sessions", async () => {
   const { getFetchCallCount } = mockBackend(() => { throw new Error("Public routes must not refresh sessions"); });
-  for (const path of ["/", "/billing?status=approved"]) {
-    for (const action of [false, true]) {
-      const response = await proxy(request(path, { access_token: "expired", bb_user_rt: rawToken() }, action));
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("location"), null);
-    }
+  for (const action of [false, true]) {
+    const response = await proxy(request("/billing?status=approved", { access_token: "expired", bb_user_rt: rawToken() }, action));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
   }
   assert.equal(getFetchCallCount(), 0);
+});
+
+test("landing stays public and never refreshes without a refresh cookie", async () => {
+  const { refreshCalls } = mockBackend(() => { throw new Error("No refresh cookie to rotate"); });
+  const cases: Record<string, string>[] = [{}, { access_token: await jwt("USER", true) }, { access_token: await jwt("USER") }];
+  for (const cookies of cases) {
+    const response = await proxy(request("/", cookies));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
+    assert.equal(response.cookies.getAll().length, 0);
+  }
+  assert.equal(refreshCalls.length, 0);
+});
+
+for (const expired of [false, true]) {
+  test(`landing renews a ${expired ? "expired" : "missing"} customer JWT and leaves the dashboard alone`, async () => {
+    const raw = rawToken();
+    const rotated = rawToken();
+    const customer = await jwt("USER");
+    const { refreshCalls } = mockBackend(() => refreshed(customer, rotated));
+    const response = await proxy(request("/", {
+      ...(expired ? { access_token: await jwt("USER", true) } : {}),
+      bb_user_rt: raw,
+      d_token: await jwt("ADMIN", true), bb_dashboard_rt: rawToken(),
+    }));
+    assertRefreshCall(refreshCalls, raw);
+    assertRestored(response, "customer", customer, rotated);
+    assert.equal(response.cookies.get("d_token"), undefined);
+    assert.equal(response.cookies.get("bb_dashboard_rt"), undefined);
+  });
+}
+
+test("landing never redirects when the customer refresh cookie is rejected", async () => {
+  for (const action of [false, true]) {
+    mockBackend(() => new Response(null, { status: 401 }));
+    const response = await proxy(request("/", { access_token: await jwt("USER", true), bb_user_rt: rawToken() }, action));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
+    assert.equal(response.cookies.get("access_token")?.value, "");
+    assert.equal(response.cookies.get("bb_user_rt")?.value, "");
+    // Both customer cookies were dropped for this render, so nothing is left to forward.
+    assert.doesNotMatch(response.headers.get("x-middleware-request-cookie") ?? "", /access_token|bb_user_rt/);
+    restoreFetch?.();
+    restoreFetch = undefined;
+  }
+});
+
+test("landing still renders when refresh is unavailable, keeping the cookies", async () => {
+  mockBackend(() => new Response(null, { status: 503 }));
+  const response = await proxy(request("/", { access_token: await jwt("USER", true), bb_user_rt: rawToken() }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(response.cookies.getAll().length, 0);
+});
+
+test("landing never refreshes an invalid customer JWT and drops it", async () => {
+  const { refreshCalls } = mockBackend(() => { throw new Error("Invalid token must not trigger refresh"); });
+  const response = await proxy(request("/", { access_token: "not-a-jwt", bb_user_rt: rawToken() }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(refreshCalls.length, 0);
+  assert.equal(response.cookies.get("access_token")?.value, "");
+  assert.equal(response.cookies.get("bb_user_rt")?.value, "");
 });
 
 test("onboarding stays public with no session", async () => {

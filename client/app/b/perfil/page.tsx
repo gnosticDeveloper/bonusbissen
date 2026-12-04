@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { ReactNode, SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, LockKeyhole, LogOut, Monitor, Smartphone } from "lucide-react";
@@ -8,6 +7,7 @@ import {
   deleteAccount,
   DeviceSession,
   getDeviceSessions,
+  removeAvatar,
   resendVerificationEmail,
   revokeDeviceSession,
   revokeOtherDeviceSessions,
@@ -329,18 +329,23 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-107.5 flex-col px-4 pt-6">
-      <Link href="/b" className="mb-6 inline-flex w-fit items-center gap-1.5 text-sm text-foreground/75 transition-colors hover:text-foreground">
+      <button
+        type="button"
+        // Opened directly (new tab, bookmark) there is no page to go back to: fall back to the home.
+        onClick={() => (window.history.length > 1 ? router.back() : router.push("/b"))}
+        className="mb-6 inline-flex w-fit cursor-pointer items-center gap-1.5 text-sm text-foreground/75 transition-colors hover:text-foreground"
+      >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0" aria-hidden="true">
           <path d="M10 12.5L5.5 8L10 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         Volver
-      </Link>
+      </button>
 
       <h1 className="mb-6 text-xl font-medium text-foreground">Mi perfil</h1>
 
       <section className="mb-6 rounded-2xl border border-border bg-card p-5">
         <div className="mb-5 flex flex-col items-center gap-3 border-b border-border pb-5 text-center">
-          <ImageUploadField label="Foto de perfil" shape="avatar" hideLabel initialUrl={user?.avatarUrl} upload={uploadAvatar} />
+          <ImageUploadField label="Foto de perfil" shape="avatar" hideLabel initialUrl={user?.avatarUrl} upload={uploadAvatar} remove={removeAvatar} />
           <div className="min-w-0 max-w-full">
             <p className="truncate text-base font-medium text-foreground">{current.name || "Sin nombre"}</p>
             <p className="truncate text-sm text-foreground/75">@{current.username}</p>

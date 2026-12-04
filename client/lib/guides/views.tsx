@@ -393,7 +393,7 @@ export const VIEW_GUIDES: ViewGuide[] = [
   {
     id: "billing",
     path: "/facturacion",
-    title: "Facturación",
+    title: "Plan y facturación",
     summary: "Tu plan, el próximo vencimiento y tus facturas.",
     icon: ReceiptText,
     roles: ADMIN,
