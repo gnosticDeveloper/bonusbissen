@@ -1,3 +1,4 @@
+import { Tooltip } from '@/components/tooltip'
 import { cn } from '@/lib/helpers/utils'
 import type {
   ComponentProps,
@@ -61,19 +62,34 @@ interface FieldProps {
   label: string
   htmlFor?: string
   hint?: string
+  /** Help text shown in a floating "?" next to the label, so it never shifts the control below. */
+  helpText?: string
+  /** Whether the "?" is rendered; defaults to `true` when `helpText` is set. */
+  showHelp?: boolean
   error?: string | null
   required?: boolean
   children: ReactNode
   className?: string
 }
 
-export function Field({ label, htmlFor, hint, error, required, children, className }: FieldProps) {
+export function Field({ label, htmlFor, hint, helpText, showHelp = true, error, required, children, className }: FieldProps) {
+  const labelNode = (
+    <Label htmlFor={htmlFor}>
+      {label}
+      {required && <span className="ml-0.5 text-foreground">*</span>}
+    </Label>
+  )
   return (
     <div className={cn('grid gap-1.5', className)}>
-      <Label htmlFor={htmlFor}>
-        {label}
-        {required && <span className="ml-0.5 text-foreground">*</span>}
-      </Label>
+      {helpText && showHelp ? (
+        // `-my-0.5` fits the 24px "?" inside the label's 20px line, so this row is as tall as one without help.
+        <div className="flex items-center gap-1.5">
+          {labelNode}
+          <span className="-my-0.5 flex">
+            <Tooltip content={helpText} label={`Ayuda: ${label}`} />
+          </span>
+        </div>
+      ) : labelNode}
       {children}
       {hint && !error && <p className="text-xs text-foreground/80">{hint}</p>}
       <FieldError message={error} />

@@ -12,8 +12,6 @@ const noResults: PagedRequestFunction<GeorefItem> = async () => ({ items: [], pa
 /** A search that ends in digits ("Urquiza 742") usually has the street number in it. */
 const TRAILING_NUMBER = /\s(\d+)\s*$/;
 
-const lockedHint = "text-xs text-foreground/70";
-
 /** Same 40px box as the "Altura" `Input`, so selected chips and search inputs line up in every row. */
 const fieldBox = "h-10 rounded-lg py-0";
 
@@ -42,6 +40,9 @@ export function AddressSelector({
 
   const addressValue = street ? `${street.nombre} ${streetNumber.trim()}`.trim() : (initialAddress ?? "");
   const typedNumber = !street ? TRAILING_NUMBER.exec(streetQuery)?.[1] : undefined;
+  const numberHint = typedNumber
+    ? `¿“${typedNumber}” es la altura? Buscá solo el nombre de la calle y cargá la altura en el campo Altura.`
+    : "";
 
   function resetStreet() {
     setStreet(null);
@@ -93,7 +94,7 @@ export function AddressSelector({
           />
         </Field>
 
-        <Field className="min-w-0 w-full sm:flex-1" label="Localidad" htmlFor="sf-city" required>
+        <Field className="min-w-0 w-full sm:flex-1" label="Localidad" htmlFor="sf-city" required helpText="Elegí una provincia primero." showHelp={!province}>
           <Autocomplete<GeorefItem>
             key={province?.nombre ?? "no-province"}
             inputId="sf-city"
@@ -102,23 +103,23 @@ export function AddressSelector({
             onClear={clearCity}
             fetchFn={fetchLocalidadesFn ?? noResults}
             disabled={!province}
-            describedBy={!province ? "sf-city-locked" : undefined}
             getId={(item) => item.id}
             displayKeys={["nombre"]}
             placeholder="Rosario"
             showPicture={false}
             className={fieldBox}
           />
-          {!province && (
-            <p id="sf-city-locked" className={lockedHint}>
-              Elegí una provincia primero.
-            </p>
-          )}
         </Field>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem]">
-        <Field className="min-w-0" label="Calle" htmlFor="sf-street" required>
+        <Field
+          className="min-w-0"
+          label="Calle"
+          htmlFor="sf-street"
+          required
+          helpText={!city ? "Elegí una localidad primero." : typedNumber ? numberHint : undefined}
+        >
           <Autocomplete<GeorefItem>
             key={`${province?.nombre ?? ""}-${city?.nombre ?? "no-city"}`}
             inputId="sf-street"
@@ -128,41 +129,30 @@ export function AddressSelector({
             onQueryChange={setStreetQuery}
             fetchFn={fetchCallesFn ?? noResults}
             disabled={!city}
-            describedBy={!city ? "sf-street-locked" : typedNumber ? "sf-street-number-hint" : undefined}
+            describedBy={city && typedNumber ? "sf-street-number-hint" : undefined}
             getId={(item) => item.id}
             displayKeys={["nombre"]}
             placeholder="Urquiza"
             showPicture={false}
             className={fieldBox}
           />
-          {!city ? (
-            <p id="sf-street-locked" className={lockedHint}>
-              Elegí una localidad primero.
-            </p>
-          ) : typedNumber ? (
-            <p id="sf-street-number-hint" role="status" className="text-xs text-foreground">
-              ¿“{typedNumber}” es la altura? Buscá solo el nombre de la calle y cargá la altura en el campo Altura.
-            </p>
-          ) : null}
+          {/* Visually hidden so the row stays aligned; still announced while typing. The "?" shows the same text. */}
+          <p id="sf-street-number-hint" role="status" className="sr-only">
+            {city && typedNumber ? numberHint : ""}
+          </p>
         </Field>
 
-        <Field className="min-w-0" label="Altura" htmlFor="sf-street-number">
+        <Field className="min-w-0" label="Altura" htmlFor="sf-street-number" helpText="Elegí la calle primero." showHelp={!street}>
           <Input
             id="sf-street-number"
             value={streetNumber}
             onChange={(e) => setStreetNumber(e.target.value)}
             disabled={!street}
-            aria-describedby={!street ? "sf-street-number-locked" : undefined}
             placeholder="742"
             inputMode="numeric"
             autoComplete="off"
             maxLength={20}
           />
-          {!street && (
-            <p id="sf-street-number-locked" className={lockedHint}>
-              Elegí la calle primero.
-            </p>
-          )}
         </Field>
       </div>
 
