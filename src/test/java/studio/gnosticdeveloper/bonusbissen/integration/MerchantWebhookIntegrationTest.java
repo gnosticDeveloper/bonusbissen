@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import studio.gnosticdeveloper.bonusbissen.dto.request.ClaimRewardRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.response.PointsSummaryResponse;
+import studio.gnosticdeveloper.bonusbissen.dto.response.PointsSummaryResponse.Membership;
 import studio.gnosticdeveloper.bonusbissen.entity.Reward;
 import studio.gnosticdeveloper.bonusbissen.service.PointExpirationWorker;
 import studio.gnosticdeveloper.bonusbissen.entity.StaffRole;
@@ -96,7 +97,7 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
         PointsSummaryResponse summary = restTemplate
             .exchange(baseUrl() + "/exchanges/summary", HttpMethod.GET, authed(loginUser(usernameKey)), PointsSummaryResponse.class)
             .getBody();
-        return summary.summary().totalPoints();
+        return summary.memberships().stream().mapToLong(Membership::points).sum();
     }
 
     private static String json(String status, int points) {
