@@ -97,9 +97,11 @@ export default async function SecretosPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 text-foreground/80">{formatNumber(secret.pointsPerUnit)}</td>
                       <td className="whitespace-nowrap px-4 py-4 text-foreground/80">{secret.provider}</td>
-                      <td className="whitespace-nowrap px-5 py-4 text-foreground/80">
-                        <DeactivateSecretButton secret={secret} />
-                      </td>
+                      {secret.active ? (
+                        <td className="whitespace-nowrap px-5 py-4 text-foreground/80">
+                          <DeactivateSecretButton secret={secret} />
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
