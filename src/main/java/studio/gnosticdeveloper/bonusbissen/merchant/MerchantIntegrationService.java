@@ -17,6 +17,9 @@ import studio.gnosticdeveloper.bonusbissen.repository.StorefrontRepository;
 @Service
 public class MerchantIntegrationService {
 
+    /** How much of the secret's tail listings show; few enough to be no help to anyone guessing it. */
+    private static final int SECRET_HINT_LENGTH = 4;
+
     private final MerchantIntegrationRepository integrationRepository;
     private final StorefrontRepository storefrontRepository;
     private final MerchantSecretCipher cipher;
@@ -63,6 +66,7 @@ public class MerchantIntegrationService {
         integration.setProvider(SignedMerchantSource.KEY);
         integration.setKeyId("bbk_" + HexFormat.of().formatHex(randomBytes(12)));
         integration.setCredentialsEncrypted(cipher.encrypt(secret));
+        integration.setSecretHint(secret.substring(secret.length() - SECRET_HINT_LENGTH));
         integration.setPointsPerUnit(request.pointsPerUnit());
         integration.setCurrency(request.currency().toUpperCase(Locale.ROOT));
         return IntegrationResponse.from(integrationRepository.save(integration), secret);

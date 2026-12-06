@@ -9,7 +9,8 @@ export interface IntegrationResponse {
   rateLimitPerMinute: number;
   active: boolean;
   createdAt: string;
-  secret: string;
+  secretHint: string | null;
+  secret: string | null;
 }
 
 export interface IntegrationCreateRequest {

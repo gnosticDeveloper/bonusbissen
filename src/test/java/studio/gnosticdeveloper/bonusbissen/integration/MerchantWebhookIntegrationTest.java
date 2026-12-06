@@ -434,6 +434,7 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
     @Test
     void secretIsOnlyShownAtCreationAndOnlyAdminsManageIntegrations() {
         assertThat(integration.secret()).startsWith("bbs_");
+        assertThat(integration.secretHint()).isEqualTo(integration.secret().substring(integration.secret().length() - 4));
 
         ResponseEntity<List<IntegrationResponse>> listed = restTemplate.exchange(
             baseUrl() + "/integrations", HttpMethod.GET, authed(adminToken),
@@ -441,6 +442,8 @@ class MerchantWebhookIntegrationTest extends AbstractIntegrationTest {
         );
         assertThat(listed.getBody()).anyMatch(i -> i.id().equals(integration.id()));
         assertThat(listed.getBody()).allMatch(i -> i.secret() == null);
+        assertThat(listed.getBody()).filteredOn(i -> i.id().equals(integration.id()))
+            .singleElement().satisfies(i -> assertThat(i.secretHint()).isEqualTo(integration.secretHint()));
 
         String cashierName = uniqueName("cashier");
         createEmployee(cashierName, "pw-12345678", StaffRole.CASHIER);

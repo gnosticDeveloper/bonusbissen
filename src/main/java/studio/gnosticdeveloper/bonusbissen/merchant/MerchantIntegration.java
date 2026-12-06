@@ -44,6 +44,10 @@ public class MerchantIntegration {
     @Column(name = "credentials_encrypted", nullable = false, columnDefinition = "text")
     private String credentialsEncrypted;
 
+    /** Last characters of the secret, for telling secrets apart in a listing; null before migration 22.4. */
+    @Column(name = "secret_hint", length = 8)
+    private String secretHint;
+
     @Column(name = "points_per_unit", nullable = false, precision = 12, scale = 4)
     private BigDecimal pointsPerUnit;
 

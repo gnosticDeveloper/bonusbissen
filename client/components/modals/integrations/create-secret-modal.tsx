@@ -3,6 +3,7 @@
 import { getStorefronts } from "@/app/d/[slug]/(admin-only)/mi-negocio/actions";
 import { createSecret } from "@/app/d/[slug]/(admin-only)/secretos/actions";
 import { useModal } from "@/components/modal";
+import CreatedSecretModal from "@/components/modals/integrations/created-secret-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IntegrationCreateRequest } from "@/lib/types/integration";
@@ -11,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { SubmitEvent, useEffect, useState } from "react";
 
 export default function CreateSecretModal() {
-  const { close, runWithStatus } = useModal();
+  const { close, open, runWithStatus } = useModal();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [selectedStorefrontId, setSelectedStorefrontId] = useState<string | null>(null);
@@ -46,15 +47,24 @@ export default function CreateSecretModal() {
         title: "Creando clave secreta",
         description: `Estamos agregando ${formData.get("name")?.toString() ?? ""} al sistema.`,
       },
-      success: ({ secret }) => ({
+      // Generic on purpose: the secret itself is shown by CreatedSecretModal, never in this header text.
+      success: {
         title: "Clave secreta guardada con éxito.",
-        description: `Guarda la siguiente clave: ${secret}`,
-      }),
+        description: "Un momento, te mostramos la clave.",
+      },
       errorTitle: "No pudimos guardar la clave. Por favor intenta de nuevo.",
     });
 
     // `runWithStatus` replaced this content, so there is nothing to reset on failure.
-    if (result.ok) router.refresh();
+    if (result.ok) {
+      router.refresh();
+      if (result.data.secret) {
+        open(<CreatedSecretModal secret={result.data.secret} />, {
+          title: "Clave secreta guardada con éxito.",
+          description: "Copiala ahora y guardala en un lugar seguro: se muestra una sola vez.",
+        });
+      }
+    }
   };
 
   return (

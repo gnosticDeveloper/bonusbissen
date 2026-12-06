@@ -3,6 +3,7 @@
 import { deactivateSecret } from "@/app/d/[slug]/(admin-only)/secretos/actions";
 import { useModal } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { maskedSecret } from "@/lib/helpers/secret-hint";
 import { IntegrationResponse } from "@/lib/types/integration";
 import { Minus, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,14 @@ export default function DeactivateSecretConfirm({ secret }: { secret: Integratio
       <div className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
         <TriangleAlert className="size-5 shrink-0 text-foreground" aria-hidden="true" />
         <p className="text-sm leading-relaxed">
-          ¿Querés desactivar la clave <strong>{secret.name}</strong>? Esta acción no se puede revertir.
+          ¿Querés desactivar la clave <strong>{secret.name}</strong>
+          {maskedSecret(secret.secretHint) ? (
+            <>
+              {" "}
+              (termina en <span className="font-mono font-semibold">{maskedSecret(secret.secretHint)}</span>)
+            </>
+          ) : null}
+          ? Esta acción no se puede revertir.
         </p>
       </div>
       <div className="flex justify-end gap-2">

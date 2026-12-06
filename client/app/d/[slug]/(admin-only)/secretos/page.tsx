@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/error-state";
 import { DeactivateSecretButton } from "@/components/modals/integrations/deactivate-secret-confirm-modal";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatNumber } from "@/lib/helpers/format";
+import { maskedSecret } from "@/lib/helpers/secret-hint";
 import { KeyRound } from "lucide-react";
 
 export default async function SecretosPage() {
@@ -86,7 +87,18 @@ export default async function SecretosPage() {
                           {secret.active ? "Activo" : "Desactivado"}
                         </Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-4 font-medium">{secret.secret}</td>
+                      <td className="whitespace-nowrap px-4 py-4 font-mono font-medium">
+                        {maskedSecret(secret.secretHint) ? (
+                          <>
+                            <span className="sr-only">Termina en </span>
+                            {maskedSecret(secret.secretHint)}
+                          </>
+                        ) : (
+                          <span className="font-sans font-normal text-foreground/60" title="Creada antes de que se guardara el final del secreto">
+                            —
+                          </span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap px-5 py-4 text-foreground/80">
                         <time dateTime={secret.createdAt}>{formatDate(secret.createdAt)}</time>
                       </td>
