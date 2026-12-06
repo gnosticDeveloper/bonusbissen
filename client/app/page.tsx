@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Gift, ScanLine, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Gift, ScanLine, Sparkles } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
 import { LandingParticles } from "@/components/landing-particles";
 import { buttonVariants } from "@/components/ui/button";
@@ -57,6 +57,23 @@ const footerColumns: { title: string; links: { label: string; href: string; exte
   },
 ];
 
+const contacts = [
+  {
+    label: "WhatsApp",
+    value: "+54 9 3462 38-6099",
+    href: "https://api.whatsapp.com/send?phone=5493462386099&text=Hola,%20me%20gustaría%20saber%20más%20sobre%20BonusBissen.",
+    icon: "/whatsapp.svg",
+  },
+  { label: "Instagram", value: "@glauxlabsstudio", href: "https://www.instagram.com/glauxlabsstudio", icon: "/instagram.svg" },
+  { label: "Email", value: "info@glauxlabs.studio", href: "mailto:info@glauxlabs.studio", icon: "/gmail.svg" },
+];
+
+const contactHighlights = [
+  "Respondemos dentro de las 48 horas hábiles.",
+  "Te pasamos una propuesta concreta, a tu medida.",
+  "Te acompañamos durante todo el proyecto.",
+];
+
 const footerLink =
   "inline-flex items-center gap-1 rounded text-sm text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
@@ -65,7 +82,6 @@ const primaryCta = buttonVariants({
 });
 
 export default async function HomePage() {
-
   return (
     // The landing is designed on the dark "abismo" palette, whatever theme the visitor picked.
     <div data-theme="abismo" className={styles.landing}>
@@ -98,10 +114,7 @@ export default async function HomePage() {
       </header>
 
       <main id="contenido">
-        <section
-          aria-labelledby="hero-title"
-          className="relative isolate z-10 flex min-h-[min(760px,85dvh)] items-center overflow-hidden"
-        >
+        <section aria-labelledby="hero-title" className="relative isolate z-10 flex min-h-[min(760px,85dvh)] items-center overflow-hidden">
           {/* No built-in glow: it stops at the hero's edge. The primary band's blend rises into the hero instead. */}
           <LandingParticles glow={false} />
           <div className="relative z-10 mx-auto w-full max-w-4xl px-6 py-24 text-center sm:px-10 sm:py-32">
@@ -131,7 +144,10 @@ export default async function HomePage() {
 
         <section aria-labelledby="about-title" className={`${styles.primaryBand} text-background`}>
           {/* The anchor sits on the content, not the section, so "Qué es" lands on the text instead of the fade. */}
-          <div id="que-es" className="mx-auto grid scroll-mt-12 max-w-6xl gap-10 px-6 pb-20 sm:px-10 sm:pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16">
+          <div
+            id="que-es"
+            className="mx-auto grid scroll-mt-12 max-w-6xl gap-10 px-6 pb-20 sm:px-10 sm:pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16"
+          >
             <div className="max-w-xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-background/70">Qué es Bonus Bissen</p>
               <h2 id="about-title" className="mt-4 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
@@ -140,13 +156,13 @@ export default async function HomePage() {
             </div>
             <div className="space-y-5 text-lg leading-relaxed text-background/85">
               <p>
-                Bonus Bissen es un sistema de puntos y recompensas para comercios locales: bares, cafeterías, panaderías, librerías y cualquier negocio que
-                quiera reconocer a quienes vuelven. Tus clientes se afilian desde el celular, suman puntos en cada compra y los canjean por los premios que
-                vos elegís.
+                Bonus Bissen es un sistema de puntos y recompensas para comercios locales: bares, cafeterías, panaderías, librerías y cualquier
+                negocio que quiera reconocer a quienes vuelven. Tus clientes se afilian desde el celular, suman puntos en cada compra y los canjean
+                por los premios que vos elegís.
               </p>
               <p>
-                Nuestro objetivo es que fidelizar deje de ser cosa de grandes cadenas: sin tarjetas de papel ni sistemas complicados, con un panel simple
-                para tu equipo y una experiencia cuidada para tus clientes. Cada visita cuenta, y cada recompensa es una razón más para volver.
+                Nuestro objetivo es que fidelizar deje de ser cosa de grandes cadenas: sin tarjetas de papel ni sistemas complicados, con un panel
+                simple para tu equipo y una experiencia cuidada para tus clientes. Cada visita cuenta, y cada recompensa es una razón más para volver.
               </p>
             </div>
           </div>
@@ -180,18 +196,60 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="closing-title" className={styles.closing}>
-          <div className="mx-auto max-w-3xl px-6 py-20 text-center sm:py-28">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">La próxima visita empieza acá</p>
-            <h2 id="closing-title" className="mt-5 text-4xl font-semibold tracking-[-0.045em] text-balance sm:text-5xl">
-              Hacé que ser cliente tenga su recompensa.
-            </h2>
-            <p className="mx-auto mt-5 max-w-md text-lg leading-relaxed text-foreground/65">
-              Dale tu estilo. Elegí los premios. Empezá a construir una relación que dure más que una compra.
-            </p>
-            <Link href="/onboarding" className={`${primaryCta} mt-8`}>
-              Creá tu programa <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
+        <section aria-labelledby="contact-title" className={styles.closing}>
+          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
+            <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
+              <div>
+                <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-ink">
+                  <span aria-hidden="true" className="h-px w-10 bg-brand" />
+                  Contacto
+                </p>
+
+                <h2 id="contact-title" className="mt-5 text-4xl font-semibold tracking-[-0.045em] text-balance sm:text-5xl">
+                  ¿Tenés alguna consulta?
+                </h2>
+
+                <p className="mt-5 max-w-md text-lg leading-relaxed text-foreground/65">Escribinos por el canal que prefieras y te respondemos.</p>
+
+                <ul className="mt-8 flex flex-col gap-3">
+                  {contactHighlights.map((text) => (
+                    <li key={text} className="flex items-start gap-3 text-foreground/65">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-8 shrink-0 place-items-center rounded-sm border border-brand/30 bg-brand/15 text-brand-ink"
+                      >
+                        <Check className="size-4" />
+                      </span>
+                      <span className="pt-1">{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                {contacts.map((c) => (
+                  <Link
+                    key={c.href}
+                    href={c.href}
+                    className="group flex items-center gap-4 rounded-sm border border-border bg-card p-4 transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  >
+                    <span className="grid size-14 shrink-0 place-items-center rounded-sm bg-brand/15">
+                      <img src={c.icon} alt="" aria-hidden="true" className="size-6" />
+                    </span>
+
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="font-semibold text-foreground">{c.label}</span>
+                      <span className="wrap-break-word text-foreground/65">{c.value}</span>
+                    </span>
+
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="ml-auto size-5 shrink-0 text-foreground/50 transition-colors group-hover:text-brand-ink"
+                    />
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -211,7 +269,9 @@ export default async function HomePage() {
               </span>
               <span>
                 Software desarrollado por{" "}
-                <span className="font-medium text-foreground/80 underline-offset-4 group-hover:text-foreground group-hover:underline">Glaux Labs</span>
+                <span className="font-medium text-foreground/80 underline-offset-4 group-hover:text-foreground group-hover:underline">
+                  Glaux Labs
+                </span>
               </span>
             </a>
           </div>
