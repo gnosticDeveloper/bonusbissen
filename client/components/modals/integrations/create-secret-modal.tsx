@@ -20,7 +20,10 @@ export default function CreateSecretModal() {
 
   useEffect(() => {
     getStorefronts().then((res) => {
-      if (res.ok) setStorefronts(res.data);
+      if (!res.ok) return;
+      setStorefronts(res.data);
+      const online = res.data.filter((sf) => sf.online);
+      if (online.length === 1) setSelectedStorefrontId(online[0].id);
     });
   }, []);
 
@@ -34,12 +37,16 @@ export default function CreateSecretModal() {
       setError("Ingresá una cantidad entera válida.");
       return;
     }
+    if (!selectedStorefrontId) {
+      setError("Elegí la tienda online a la que se asocia la clave.");
+      return;
+    }
     setError(null);
     const values: IntegrationCreateRequest = {
       name: formData.get("name")?.toString() ?? "",
       currency: formData.get("currency")?.toString() ?? "",
       pointsPerUnit: points.toString(),
-      storefrontId: "30000000-0002-4000-8000-000000000002",
+      storefrontId: selectedStorefrontId,
     };
 
     const result = await runWithStatus(() => createSecret(values), {
