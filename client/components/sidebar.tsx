@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/helpers/utils";
 import { NavItem, NavSection } from "@/lib/navigation";
 import { UserRole } from "@/lib/types/user";
-import { Award, Building2, ChartColumn, Coins, Home, Images, LifeBuoy, QrCode, ReceiptText, Settings, ShieldAlert, UserRound, UserRoundGroup, UsersRound } from "lucide-react";
+import { Award, Building2, ChartColumn, Coins, Home, Images, KeyRound, LifeBuoy, QrCode, ReceiptText, Settings, ShieldAlert, UserRound, UserRoundGroup, UsersRound } from "lucide-react";
 
 /** Rutas resueltas contra el local seleccionado (claim `sf` del token verificado). */
 const STOREFRONT_NAV: NavItem[] = [
@@ -68,9 +68,15 @@ const ACCOUNT_NAV: NavItem[] = [
   } as const,
 ];
 
+/** Rutas personales de quien usa el panel: guías de ayuda, perfil y preferencias. */
+const INTEGRATIONS_NAV: NavItem[] = [
+  { id: "integrations", label: "Secretos", icon: KeyRound, roles: [UserRole.ADMIN], url: "/secretos", available: true, show: true } as const,
+];
+
 const NAV_SECTIONS: NavSection[] = [
   { id: "storefront", label: "Local", items: STOREFRONT_NAV },
   { id: "org", label: "Organización", items: ORGANIZATION_NAV },
+  { id: "bb-integrations", label: "Integración", items: INTEGRATIONS_NAV },
   { id: "account", label: "Cuenta", items: ACCOUNT_NAV },
 ];
 
