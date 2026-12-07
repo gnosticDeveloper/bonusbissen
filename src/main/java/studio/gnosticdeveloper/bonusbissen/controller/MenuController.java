@@ -7,12 +7,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import studio.gnosticdeveloper.bonusbissen.dto.request.MenuAvailabilityRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCategoryRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCopyRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuItemRequest;
@@ -132,6 +134,27 @@ public class MenuController {
         @AuthenticationPrincipal AuthenticatedPrincipal principal
     ) {
         return menuService.updateItem(id, request, principal.organizationId());
+    }
+
+    /** The sold-out toggle: only {@code available} changes, nothing else needs resending. */
+    @PatchMapping("/menu/items/{id}/availability")
+    @PreAuthorize("hasRole('ADMIN')")
+    public MenuResponse.Item setItemAvailability(
+        @PathVariable UUID id,
+        @Valid @RequestBody MenuAvailabilityRequest request,
+        @AuthenticationPrincipal AuthenticatedPrincipal principal
+    ) {
+        return menuService.setItemAvailability(id, request.available(), principal.organizationId());
+    }
+
+    @PatchMapping("/menu/options/{id}/availability")
+    @PreAuthorize("hasRole('ADMIN')")
+    public MenuResponse.Option setOptionAvailability(
+        @PathVariable UUID id,
+        @Valid @RequestBody MenuAvailabilityRequest request,
+        @AuthenticationPrincipal AuthenticatedPrincipal principal
+    ) {
+        return menuService.setOptionAvailability(id, request.available(), principal.organizationId());
     }
 
     @DeleteMapping("/menu/items/{id}")

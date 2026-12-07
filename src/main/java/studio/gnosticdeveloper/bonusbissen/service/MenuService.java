@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import java.util.HashSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import studio.gnosticdeveloper.bonusbissen.dto.request.MenuAvailabilityRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCategoryRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuItemRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuOrderRequest;
@@ -206,6 +207,27 @@ public class MenuService {
             saveGroups(saved, request.optionGroups());
         }
         return itemResponse(saved);
+    }
+
+    /** Sells a dish out or puts it back, touching nothing else about it. */
+    @Transactional
+    public MenuResponse.Item setItemAvailability(UUID id, boolean available, UUID organizationId) {
+        MenuItem item = itemRepository
+            .findByIdAndCategorySectionStorefrontOrganizationId(id, organizationId)
+            .orElseThrow(() -> notFound("el plato", id));
+        item.setAvailable(available);
+        return itemResponse(itemRepository.save(item));
+    }
+
+    /** Same for a single option ("Provoleta" ran out), which keeps every id of the dish's groups stable. */
+    @Transactional
+    public MenuResponse.Option setOptionAvailability(UUID id, boolean available, UUID organizationId) {
+        MenuOption option = optionRepository
+            .findByIdAndGroupItemCategorySectionStorefrontOrganizationId(id, organizationId)
+            .orElseThrow(() -> notFound("la opción", id));
+        option.setAvailable(available);
+        MenuOption saved = optionRepository.save(option);
+        return new MenuResponse.Option(saved.getId(), saved.getName(), saved.getPriceDelta(), saved.isAvailable(), saved.getPosition());
     }
 
     @Transactional

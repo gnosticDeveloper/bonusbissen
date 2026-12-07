@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import studio.gnosticdeveloper.bonusbissen.dto.request.MenuAvailabilityRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCategoryRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCopyRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuItemRequest;
@@ -360,5 +361,60 @@ class MenuIntegrationTest extends AbstractIntegrationTest {
         assertThat(crossOrg).allSatisfy(response -> assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         assertThat(send(cashier, HttpMethod.PUT, "/menu/categories/" + cat.id() + "/items/order", order(item.id()), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(adminMenu(owner, otherStorefront).sections()).extracting(MenuResponse.Section::name).containsExactly("One", "Two");
+    }
+
+    @Test
+    void availabilityPatchesFlipOnlyThatFlagAndKeepEveryIdStable() {
+        createEmployee("menu-avail-admin", TEST_USER_PASSWORD, StaffRole.ADMIN);
+        String admin = loginEmployee("menu-avail-admin", TEST_USER_PASSWORD);
+        Storefront storefront = newStorefront(defaultOrganization(), "Menu Availability");
+        MenuResponse.Category category = addCategory(admin, addSection(admin, storefront, "S").id(), "C");
+        MenuResponse.Item item = addItem(admin, category.id(), dish("Bife", "100", List.of(new MenuOptionGroupRequest(
+            "Guarnición", 0, 2, List.of(new MenuOptionRequest("Papas", null, null), new MenuOptionRequest("Provoleta", new BigDecimal("50"), null))))));
+        MenuResponse.Option provoleta = item.optionGroups().get(0).options().get(1);
+
+        MenuResponse.Option offOption = send(admin, HttpMethod.PATCH, "/menu/options/" + provoleta.id() + "/availability", new MenuAvailabilityRequest(false), MenuResponse.Option.class).getBody();
+        assertThat(offOption.available()).isFalse();
+        assertThat(offOption.id()).isEqualTo(provoleta.id());
+        assertThat(publicMenu(storefront).sections().get(0).categories().get(0).items().get(0).optionGroups().get(0).options())
+            .extracting(MenuResponse.Option::name).containsExactly("Papas");
+
+        MenuResponse.Item offItem = send(admin, HttpMethod.PATCH, "/menu/items/" + item.id() + "/availability", new MenuAvailabilityRequest(false), MenuResponse.Item.class).getBody();
+        assertThat(offItem.available()).isFalse();
+        assertThat(offItem.name()).isEqualTo("Bife");
+        assertThat(offItem.price()).isEqualByComparingTo("100");
+        assertThat(offItem.optionGroups().get(0).options().get(1).id()).isEqualTo(provoleta.id());
+        assertThat(publicMenu(storefront).sections()).isEmpty();
+
+        MenuResponse.Item back = send(admin, HttpMethod.PATCH, "/menu/items/" + item.id() + "/availability", new MenuAvailabilityRequest(true), MenuResponse.Item.class).getBody();
+        assertThat(back.available()).isTrue();
+        assertThat(back.optionGroups().get(0).options().get(1).available()).isFalse();
+    }
+
+    @Test
+    void availabilityPatchRequiresTheFlagAdminRoleAndOwnership() {
+        Organization otherOrg = newOrganization("Menu Avail Other Org");
+        Storefront otherStorefront = newStorefront(otherOrg, "Avail Other Storefront");
+        createEmployee("menu-avail2-owner", TEST_USER_PASSWORD, StaffRole.ADMIN, otherOrg, otherStorefront);
+        String owner = loginEmployee("menu-avail2-owner", TEST_USER_PASSWORD, otherOrg.getId());
+        MenuResponse.Category category = addCategory(owner, addSection(owner, otherStorefront, "S").id(), "C");
+        MenuResponse.Item item = addItem(owner, category.id(), dish("Dish", "1", List.of(new MenuOptionGroupRequest(
+            "G", 0, 1, List.of(new MenuOptionRequest("Opt", null, null))))));
+        UUID optionId = item.optionGroups().get(0).options().get(0).id();
+
+        createEmployee("menu-avail2-attacker", TEST_USER_PASSWORD, StaffRole.ADMIN);
+        createEmployee("menu-avail2-cashier", TEST_USER_PASSWORD, StaffRole.CASHIER);
+        String attacker = loginEmployee("menu-avail2-attacker", TEST_USER_PASSWORD);
+        String cashier = loginEmployee("menu-avail2-cashier", TEST_USER_PASSWORD);
+        MenuAvailabilityRequest off = new MenuAvailabilityRequest(false);
+
+        assertThat(send(attacker, HttpMethod.PATCH, "/menu/items/" + item.id() + "/availability", off, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(attacker, HttpMethod.PATCH, "/menu/options/" + optionId + "/availability", off, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(cashier, HttpMethod.PATCH, "/menu/items/" + item.id() + "/availability", off, String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send(owner, HttpMethod.PATCH, "/menu/items/" + item.id() + "/availability", new MenuAvailabilityRequest(null), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        MenuResponse.Item untouched = adminMenu(owner, otherStorefront).sections().get(0).categories().get(0).items().get(0);
+        assertThat(untouched.available()).isTrue();
+        assertThat(untouched.optionGroups().get(0).options().get(0).available()).isTrue();
     }
 }
