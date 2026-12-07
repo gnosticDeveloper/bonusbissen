@@ -1,3 +1,5 @@
+"use client";
+
 import { Spinner } from "@/components/spinner";
 import { Business } from "@/lib/types/business";
 import { RewardCard } from "./reward-card";
@@ -5,6 +7,8 @@ import { resolveAssetUrl } from "@/lib/helpers/assets";
 import { Carousel } from "./carousel";
 import Link from "next/link";
 import { formatNumber } from "@/lib/helpers/format";
+import { useUser } from "@/providers/user-provider";
+import { rewardHref } from "@/lib/helpers/reward-link";
 
 interface BusinessListProps {
   businesses: Business[];
@@ -14,6 +18,10 @@ interface BusinessListProps {
 }
 
 export function BusinessList({ businesses, loading, error, emptyMessage = "Parece que no hay negocios cerca :(" }: BusinessListProps) {
+  // Membership is per program; /users/me already expands it to every storefront of the joined programs.
+  const user = useUser();
+  const joined = new Set(user?.storefrontIds ?? []);
+
   if (loading) {
     return (
       <section className="flex min-h-28 items-center justify-center gap-2.5 text-xs text-foreground/80">
@@ -31,6 +39,7 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
     <section className="grid gap-7">
       {businesses.map((storefront) => {
         const logoUrl = storefront.orgLogoUrl ?? resolveAssetUrl(storefront.logoUrl);
+        const isMember = joined.has(storefront.id);
         return (
           <article key={storefront.id} className="overflow-hidden border-b border-border bg-background pb-7">
             <header className="flex items-center gap-3 px-5 pb-3">
@@ -56,16 +65,29 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
               </div>
 
               <Link
-                href={`/s/${storefront.id}/afiliarse`}
+                href={isMember ? `/s/${storefront.id}/inicio` : `/s/${storefront.id}/afiliarse`}
                 className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:text-foreground"
               >
-                Unirse
+                {isMember ? "Ver tienda" : "Unirse"}
               </Link>
             </header>
 
             <Carousel
               items={storefront.rewards}
-              renderItem={(reward) => <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />}
+              renderItem={(reward) => (
+                <Link
+                  href={rewardHref(storefront.id, reward.id, isMember)}
+                  draggable={false}
+                  aria-label={
+                    isMember
+                      ? `Canjear ${reward.title} en ${storefront.orgName}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}`
+                      : `${reward.title}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}. Sumate a ${storefront.orgName} para canjearla`
+                  }
+                  className="block outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground/70"
+                >
+                  <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />
+                </Link>
+              )}
             />
 
             <div className="px-5 pt-3">
@@ -73,9 +95,14 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
 
               <div className="mt-3 flex items-center justify-between gap-3 text-[11px]">
                 <span className="truncate text-foreground/80">{storefront.category}</span>
-                <strong className="shrink-0 font-semibold text-foreground underline decoration-primary underline-offset-2">
-                  {formatNumber(storefront.points)} {storefront.pointLabel}
-                </strong>
+                {isMember && (
+                  <span className="shrink-0 text-foreground/80">
+                    Tu saldo:{" "}
+                    <strong className="font-semibold text-foreground">
+                      {formatNumber(storefront.points)} {storefront.pointLabel}
+                    </strong>
+                  </span>
+                )}
               </div>
             </div>
           </article>

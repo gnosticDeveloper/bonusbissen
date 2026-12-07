@@ -9,6 +9,8 @@ public enum OperationType {
     STAFF_ROLE_UPDATE("staff_role_update"),
     USER_CREATE("user_create"),
     POINTS_GRANT("points_grant"),
+    ONLINE_PURCHASE_GRANT("online_purchase_grant"),
+    ONLINE_PURCHASE_REFUND("online_purchase_refund"),
     POINTS_CORRECTION("points_correction"),
     REWARD_CLAIM("reward_claim"),
     EXCHANGE_VERIFY("exchange_verify"),

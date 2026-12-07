@@ -121,6 +121,10 @@ public interface PointTransactionRepository extends JpaRepository<PointTransacti
         """)
     List<PointTransaction> findAllByUserIdAndStorefrontIdOrderByCreatedAtDesc(@Param("userId") UUID userId, @Param("storefrontId") UUID storefrontId);
 
+    /** Points the expiration job already took off this lot (positive), so a later refund doesn't take them off twice. */
+    @Query("select coalesce(-sum(t.points), 0) from PointTransaction t where t.expiredTransaction.id = :lotId")
+    long sumExpiredFrom(@Param("lotId") UUID lotId);
+
     @Query("select coalesce(sum(t.points), 0) from PointTransaction t where t.correctedTransaction.id = :originalId")
     long sumCorrections(@Param("originalId") UUID originalId);
 

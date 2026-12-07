@@ -8,6 +8,8 @@ public sealed interface TraceabilityDetails
         StaffRoleUpdateDetails,
         UserCreateDetails,
         PointsGrantDetails,
+        OnlinePurchaseGrantDetails,
+        OnlinePurchaseRefundDetails,
         PointsCorrectionDetails,
         RewardClaimDetails,
         ExchangeVerifyDetails,
