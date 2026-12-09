@@ -33,6 +33,7 @@ export function HelpTip({
   align = "start",
   side = "bottom",
   className,
+  guide,
 }: {
   label: string;
   children: ReactNode;
@@ -40,10 +41,12 @@ export function HelpTip({
   /** `top` for tips near the bottom of a scrolling area, where a tooltip below would be cut off. */
   side?: "top" | "bottom";
   className?: string;
+  /** `data-guide` target name, for the dashboard guides. */
+  guide?: string;
 }) {
   const id = useId();
   return (
-    <span className={cn("group/help relative inline-flex", className)}>
+    <span className={cn("group/help relative inline-flex", className)} data-guide={guide}>
       <button
         type="button"
         aria-label={label}

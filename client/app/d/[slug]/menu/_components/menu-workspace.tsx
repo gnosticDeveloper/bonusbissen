@@ -221,17 +221,17 @@ export function MenuWorkspace({ initialMenu, canEdit, storefront, copyTargets }:
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center">
           <h1 className="text-3xl font-bold tracking-tight sm:text-[2rem]">Menú digital</h1>
-          <HelpTip label="Ayuda: qué es el menú digital">
+          <HelpTip label="Ayuda: qué es el menú digital" guide="menu-help">
             Lo que cargues acá lo ven tus clientes desde el celular, en el menú de {storefront.name}. Los platos no disponibles no se muestran.
           </HelpTip>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" className={menuButton.outline} onClick={() => setPreviewOpen(true)} aria-haspopup="dialog">
+          <button type="button" className={menuButton.outline} onClick={() => setPreviewOpen(true)} aria-haspopup="dialog" data-guide="menu-preview">
             <Eye className="size-4" aria-hidden="true" />
             Ver como cliente
           </button>
           {canEdit && (
-            <button type="button" className={menuButton.outline} onClick={() => setCopyOpen(true)} aria-haspopup="dialog" disabled={!hasSections}>
+            <button type="button" className={menuButton.outline} onClick={() => setCopyOpen(true)} aria-haspopup="dialog" disabled={!hasSections} data-guide="menu-copy">
               <Copy className="size-4" aria-hidden="true" />
               Copiar a otra sucursal
             </button>
@@ -241,7 +241,7 @@ export function MenuWorkspace({ initialMenu, canEdit, storefront, copyTargets }:
 
       <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[19rem_1fr]">
         {/* Left: sections and their categories */}
-        <section aria-labelledby="menu-sections-heading" className="flex min-h-0 flex-col rounded-2xl border border-border bg-card">
+        <section aria-labelledby="menu-sections-heading" data-guide="menu-sections" className="flex min-h-0 flex-col rounded-2xl border border-border bg-card">
           <div className="flex shrink-0 items-center px-4 pt-2.5 pb-1">
             <h2 id="menu-sections-heading" className="text-lg font-bold">
               Secciones
@@ -319,7 +319,7 @@ export function MenuWorkspace({ initialMenu, canEdit, storefront, copyTargets }:
           </div>
 
           {canEdit && (
-            <div className="grid shrink-0 gap-2 border-t border-border p-3">
+            <div className="grid shrink-0 gap-2 border-t border-border p-3" data-guide="menu-build">
               <button
                 type="button"
                 className={menuButton.outline}
@@ -338,7 +338,7 @@ export function MenuWorkspace({ initialMenu, canEdit, storefront, copyTargets }:
         </section>
 
         {/* Right: the items of the selected category */}
-        <section aria-labelledby="menu-items-heading" className="flex min-h-0 flex-col rounded-2xl border border-border bg-card max-lg:min-h-96">
+        <section aria-labelledby="menu-items-heading" data-guide="menu-items" className="flex min-h-0 flex-col rounded-2xl border border-border bg-card max-lg:min-h-96">
           {!selected ? (
             <>
               <h2 id="menu-items-heading" className="sr-only">
@@ -424,6 +424,7 @@ export function MenuWorkspace({ initialMenu, canEdit, storefront, copyTargets }:
                               disabled={toggling}
                               aria-label={`${item.name}: ${item.available ? "disponible" : "no disponible"}. Tocá para marcarlo como ${item.available ? "no disponible" : "disponible"}.`}
                               title={item.available ? "Tocá para marcarlo como no disponible" : "Tocá para marcarlo como disponible"}
+                              data-guide="menu-availability"
                               className={cn(
                                 "inline-flex h-11 w-40 shrink-0 items-center justify-center gap-1.5 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 motion-reduce:transition-none",
                                 availabilityClass(item.available),
