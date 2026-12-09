@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 const POINT_SUBGROUP = "Tienda de puntos";
-const MENU_SUBGROUP = "Menú";
+const MENU_SUBGROUP = "Menú digital";
 
 /** Rutas resueltas contra el local seleccionado (claim `sf` del token verificado). */
 const STOREFRONT_NAV: NavItem[] = [
