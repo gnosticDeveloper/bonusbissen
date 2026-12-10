@@ -4,6 +4,11 @@ import { ArrowRight, ArrowUpRight, Check, Gift, ScanLine, Sparkles } from "lucid
 import { BrandLockup } from "@/components/brand";
 import { LandingParticles } from "@/components/landing-particles";
 import { buttonVariants } from "@/components/ui/button";
+import { FaqAccordion } from "@/components/faq-accordion";
+import { landingFaq } from "@/lib/landing-faq";
+import { LandingAccountMenu } from "@/components/landing-account-menu";
+import { getMe } from "@/app/b/actions";
+import { getSessionToken, verifySession } from "@/lib/auth/session";
 import { isChristmasSeason } from "@/lib/helpers/seasonal";
 import { cn } from "@/lib/helpers/utils";
 import { ChristmasLights, HangingLights } from "@/components/christmas/christmas-lights";
@@ -87,11 +92,11 @@ const primaryCta = buttonVariants({
   className: "h-12 gap-2 rounded-2xl px-6 text-base font-semibold",
 });
 
-// The page is otherwise static: rebuilding it hourly lets the seasonal decorations below switch on and off
-// within an hour of the Argentine date changing, instead of staying frozen at the build's date.
-export const revalidate = 3600;
-
 export default async function HomePage() {
+  // Same check as app/descubrir/layout.tsx: only a verified customer session shows the account menu.
+  const session = await verifySession(await getSessionToken());
+  const me = session ? await getMe() : null;
+  const user = me?.ok ? me.data : null;
   // Seasonal decorations (Dec 8 – Jan 6, Argentine date). Landing only, for now.
   const christmas = isChristmasSeason();
 
@@ -121,14 +126,24 @@ export default async function HomePage() {
           <a href="#como-funciona" className="hidden text-sm text-foreground/70 transition-colors hover:text-foreground sm:inline">
             Cómo funciona
           </a>
-          <Link href="/sign-in" className={buttonVariants({ variant: "outline", className: "h-10 rounded-full px-4" })}>
-            Ingresar
-          </Link>
+          <a href="#preguntas-frecuentes" className="hidden text-sm text-foreground/70 transition-colors hover:text-foreground sm:inline">
+            Preguntas frecuentes
+          </a>
+          {user ? (
+            <LandingAccountMenu user={user} />
+          ) : (
+            <Link href="/sign-in" className={buttonVariants({ variant: "outline", className: "h-10 rounded-full px-4" })}>
+              Ingresar
+            </Link>
+          )}
         </nav>
       </header>
 
       <main id="contenido">
-        <section aria-labelledby="hero-title" className="relative isolate z-10 flex min-h-[min(760px,85dvh)] items-center overflow-hidden">
+        <section
+          aria-labelledby="hero-title"
+          className="relative isolate z-10 flex min-h-[min(760px,85dvh)] items-center overflow-hidden"
+        >
           {/* No built-in glow: it stops at the hero's edge. The primary band's blend rises into the hero instead. */}
           <LandingParticles glow={false} />
           <div className="relative z-10 mx-auto w-full max-w-4xl px-6 py-24 text-center sm:px-10 sm:py-32">
@@ -158,10 +173,7 @@ export default async function HomePage() {
 
         <section aria-labelledby="about-title" className={`${styles.primaryBand} text-background`}>
           {/* The anchor sits on the content, not the section, so "Qué es" lands on the text instead of the fade. */}
-          <div
-            id="que-es"
-            className="mx-auto grid scroll-mt-12 max-w-6xl gap-10 px-6 pb-20 sm:px-10 sm:pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16"
-          >
+          <div id="que-es" className="mx-auto grid scroll-mt-12 max-w-6xl gap-10 px-6 pb-20 sm:px-10 sm:pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16">
             <div className="max-w-xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-background/70">Qué es Bonus Bissen</p>
               <h2 id="about-title" className="mt-4 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
@@ -170,13 +182,13 @@ export default async function HomePage() {
             </div>
             <div className="space-y-5 text-lg leading-relaxed text-background/85">
               <p>
-                Bonus Bissen es un sistema de puntos y recompensas para comercios locales: bares, cafeterías, panaderías, librerías y cualquier
-                negocio que quiera reconocer a quienes vuelven. Tus clientes se afilian desde el celular, suman puntos en cada compra y los canjean
-                por los premios que vos elegís.
+                Bonus Bissen es un sistema de puntos y recompensas para comercios locales: bares, cafeterías, panaderías, librerías y cualquier negocio que
+                quiera reconocer a quienes vuelven. Tus clientes se afilian desde el celular, suman puntos en cada compra y los canjean por los premios que
+                vos elegís.
               </p>
               <p>
-                Nuestro objetivo es que fidelizar deje de ser cosa de grandes cadenas: sin tarjetas de papel ni sistemas complicados, con un panel
-                simple para tu equipo y una experiencia cuidada para tus clientes. Cada visita cuenta, y cada recompensa es una razón más para volver.
+                Nuestro objetivo es que fidelizar deje de ser cosa de grandes cadenas: sin tarjetas de papel ni sistemas complicados, con un panel simple
+                para tu equipo y una experiencia cuidada para tus clientes. Cada visita cuenta, y cada recompensa es una razón más para volver.
               </p>
             </div>
           </div>
@@ -208,6 +220,24 @@ export default async function HomePage() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section id="preguntas-frecuentes" aria-labelledby="faq-title" className={`${styles.lower} scroll-mt-8 border-b border-white/10`}>
+          <div className="mx-auto max-w-3xl px-6 py-20 sm:px-10 sm:py-28">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/50">Preguntas frecuentes</p>
+            <h2 id="faq-title" className="mt-4 mb-10 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+              Lo que suelen preguntarnos.
+            </h2>
+            <div className="relative">
+              {christmas ? (
+                <>
+                  <ChristmasLights bulbs={7} edge="left" className="absolute inset-y-4 -left-9 hidden lg:block" />
+                  <ChristmasLights bulbs={7} edge="right" offset={1} className="absolute inset-y-4 -right-9 hidden lg:block" />
+                </>
+              ) : null}
+              <FaqAccordion items={landingFaq} />
+            </div>
           </div>
         </section>
 
@@ -288,9 +318,7 @@ export default async function HomePage() {
               </span>
               <span>
                 Software desarrollado por{" "}
-                <span className="font-medium text-foreground/80 underline-offset-4 group-hover:text-foreground group-hover:underline">
-                  Glaux Labs
-                </span>
+                <span className="font-medium text-foreground/80 underline-offset-4 group-hover:text-foreground group-hover:underline">Glaux Labs</span>
               </span>
             </a>
           </div>

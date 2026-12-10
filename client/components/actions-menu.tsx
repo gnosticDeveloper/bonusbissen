@@ -24,7 +24,18 @@ const MENU_PADDING = 14;
  * to `body` with fixed coordinates, so cards with `overflow-hidden` or scrolling lists don't clip it;
  * it flips above the trigger when there's no room below, and closes on scroll or resize.
  */
-export function ActionsMenu({ label, items, className }: { label: string; items: ActionsMenuItem[]; className?: string }) {
+export function ActionsMenu({
+  label,
+  items,
+  className,
+  trigger,
+}: {
+  label: string;
+  items: ActionsMenuItem[];
+  className?: string;
+  /** Visible trigger content instead of the "more" icon (e.g. an avatar and name). `label` still names the button. */
+  trigger?: ReactNode;
+}) {
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -106,15 +117,15 @@ export function ActionsMenu({ label, items, className }: { label: string; items:
         ref={triggerRef}
         type="button"
         variant="ghost"
-        size="icon"
+        size={trigger ? "default" : "icon"}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={toggle}
-        className={cn("size-10 rounded-xl", className)}
+        className={cn(trigger ? "h-10 rounded-xl" : "size-10 rounded-xl", className)}
       >
-        <EllipsisVertical className="size-4" aria-hidden="true" />
+        {trigger ?? <EllipsisVertical className="size-4" aria-hidden="true" />}
       </Button>
 
       {open &&
