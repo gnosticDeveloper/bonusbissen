@@ -8,10 +8,14 @@ import { useMemberStorefront } from "@/components/member-storefront";
 import { PageTour } from "@/components/page-tour";
 import { getMemberRewards } from "@/lib/demo/actions";
 import { useAsyncData } from "@/lib/demo/hooks";
+import { parseRewardParam, REWARD_PARAM } from "@/lib/helpers/reward-link";
+import { useSearchParams } from "next/navigation";
+import { OpenRewardFromUrl } from "../_components/open-reward-from-url";
 
 export default function MemberOnlyRewardsPage() {
   const storefront = useMemberStorefront();
   const { result } = useAsyncData(() => getMemberRewards(storefront.id), [storefront.id]);
+  const openRewardId = parseRewardParam(useSearchParams().get(REWARD_PARAM));
 
   const header = (
     <header className="mb-6">
@@ -59,6 +63,8 @@ export default function MemberOnlyRewardsPage() {
           ))}
         </ul>
       )}
+
+      {openRewardId && <OpenRewardFromUrl rewardId={openRewardId} rewards={rewards} storefrontId={storefront.id} />}
 
       <PageTour
         id="member-rewards"

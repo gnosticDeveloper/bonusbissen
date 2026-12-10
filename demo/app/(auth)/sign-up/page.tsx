@@ -10,6 +10,8 @@ import { DemoDock } from "@/components/demo-dock";
 import { PageTour } from "@/components/page-tour";
 import { customerSignUp } from "@/lib/demo/actions";
 import { afterAuthPath, buildAuthQueryString } from "@/lib/demo/redirect";
+import { PasswordHelp } from "@/components/password-help";
+import { checkPassword } from "@/lib/helpers/password";
 
 export default function SignUpPage() {
   return (
@@ -104,6 +106,7 @@ function SignUpForm() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Contraseña"
             autoComplete="new-password"
+            aria-describedby="sign-up-password-help"
             required
             className="h-13 w-full border-0 bg-transparent text-[13px] text-foreground outline-none"
           />
@@ -116,6 +119,7 @@ function SignUpForm() {
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </label>
+        <PasswordHelp id="sign-up-password-help" checks={checkPassword(password)} className="px-1" />
 
         {error && (
           <p role="alert" className="rounded-lg bg-red-600 px-3 py-2 text-[11px] text-white">

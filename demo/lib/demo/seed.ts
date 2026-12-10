@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "./types";
 
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 /** Ids the rest of the demo refers to (tours, hints, credentials). */
 export const DEMO_IDS = {
@@ -193,6 +193,7 @@ export function createSeed(): DemoState {
       cycle: "monthly",
       subscriptionStatus: "authorized",
       nextInvoiceDueAt: ahead(18),
+      subscriptionEndsAt: null,
       invoices: [
         { id: "inv-1003", invoiceNumber: 1003, createdAt: ago(12), dueAt: ahead(18), paymentStatus: "pending", overdue: false, paidAt: null, paymentReference: null },
         { id: "inv-1002", invoiceNumber: 1002, createdAt: ago(42), dueAt: ago(12), paymentStatus: "paid", overdue: false, paidAt: ago(40), paymentReference: "MP-90214477" },

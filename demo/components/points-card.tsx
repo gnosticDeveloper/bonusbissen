@@ -36,30 +36,13 @@ export function PointsCard({ points, error = false, onRetry }: PointsCardProps) 
       </section>
     );
 
-  const totalCard = (
-    <div className="flex min-h-33 items-center justify-between gap-3 rounded-[22px] px-5 py-4 mx-1 bg-card text-foreground">
-      <CarouselReveal className="min-w-0">
-        <span className="block text-[10px] font-bold tracking-[0.08em] text-foreground/80 uppercase">Tu mundo BonusBissen</span>
-        <h1 className="mt-1 text-xl font-semibold tracking-[-0.5px]">
-          Sumá puntos, <em className="text-foreground not-italic">disfrutá más</em>
-        </h1>
-        <p className="mt-1 line-clamp-2 max-w-42.5 text-[11px] leading-snug text-foreground/80">Tenés recompensas esperándote en tus lugares favoritos.</p>
-      </CarouselReveal>
-      <CarouselReveal className="shrink-0 text-right">
-        <span className="block text-[9px] text-foreground/80">puntos totales</span>
-        <strong className="mt-0.5 block text-2xl font-bold tracking-[-1px]">{formatNumber(points.summary.totalPoints)}</strong>
-        <div className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-primary/15 px-2 py-1 text-[8px] text-foreground">
-          <Sparkles size={11} /> Acumulados
-        </div>
-      </CarouselReveal>
-    </div>
-  );
+  // A new account has no affiliations yet: nothing to show, not even an empty carousel.
+  if (points.memberships.length === 0) return null;
 
   return (
     <div className="mb-8.75 px-5" data-tour="points-card">
       <Carousel
         items={points.memberships}
-        mainCard={totalCard}
         renderItem={(membership) => {
           const palette = CARD_PALETTES[pickCardVariant(membership.org.color)];
 

@@ -5,10 +5,25 @@ export function BrandMark({ size = "md", className }: { size?: "sm" | "md" | "lg
   return <img src="/bonusbissen-logo.webp" alt="" className={cn("object-contain", box, className)} aria-hidden="true" />;
 }
 
-export function BrandLockup({ size = "md", subtitle, color }: { size?: "sm" | "md" | "lg"; subtitle?: string; color?: string }) {
+type BrandLockupProps = {
+  size?: "sm" | "md" | "lg";
+  subtitle?: string;
+  color?: string;
+  /** Decoration drawn over the mark (e.g. a seasonal hat), positioned against the mark's box. */
+  markAccessory?: React.ReactNode;
+};
+
+export function BrandLockup({ size = "md", subtitle, color, markAccessory }: BrandLockupProps) {
   return (
     <div className="flex items-center gap-2.5" style={{ "--brand-lockup-accent": color || "var(--primary)" } as React.CSSProperties}>
-      <BrandMark size={size} />
+      {markAccessory ? (
+        <span className="relative shrink-0">
+          <BrandMark size={size} className="block" />
+          {markAccessory}
+        </span>
+      ) : (
+        <BrandMark size={size} />
+      )}
       <div className="flex flex-col leading-tight">
         <span className={cn("font-bold tracking-tight text-foreground", size === "lg" ? "text-xl" : "text-base")}>Bonus Bissen</span>
         {subtitle ? <span className="text-xs text-foreground/80">{subtitle}</span> : null}

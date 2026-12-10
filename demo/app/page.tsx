@@ -5,6 +5,9 @@ import { BrandLockup } from "@/components/brand";
 import { LandingParticles } from "@/components/landing-particles";
 import { buttonVariants } from "@/components/ui/button";
 import { DEMO_CREDENTIALS } from "@/lib/demo/seed";
+import { FaqAccordion } from "@/components/faq-accordion";
+import { LandingAccountMenu } from "@/components/landing-account-menu";
+import { landingFaq } from "@/lib/landing-faq";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -65,9 +68,10 @@ export default function HomePage() {
           <a href="#como-funciona" className="hidden text-sm text-foreground/70 transition-colors hover:text-foreground sm:inline">
             Cómo funciona
           </a>
-          <a href="#probar" className={buttonVariants({ variant: "outline", className: "h-10 rounded-full px-4" })}>
-            Probar la demo
+          <a href="#preguntas-frecuentes" className="hidden text-sm text-foreground/70 transition-colors hover:text-foreground sm:inline">
+            Preguntas frecuentes
           </a>
+          <LandingAccountMenu />
         </nav>
       </header>
 
@@ -200,6 +204,16 @@ export default function HomePage() {
                 </Link>
               </article>
             </div>
+          </div>
+        </section>
+
+        <section id="preguntas-frecuentes" aria-labelledby="faq-title" className={`${styles.lower} scroll-mt-8 border-b border-white/10`}>
+          <div className="mx-auto max-w-3xl px-6 py-20 sm:px-10 sm:py-28">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/50">Preguntas frecuentes</p>
+            <h2 id="faq-title" className="mt-4 mb-10 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+              Lo que suelen preguntarnos.
+            </h2>
+            <FaqAccordion items={landingFaq} />
           </div>
         </section>
       </main>

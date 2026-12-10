@@ -1,0 +1,183 @@
+/* Seasonal (Christmas) decorations. Everything here is decorative and aria-hidden.
+   No `position` on the containers: an unlayered rule would beat the Tailwind `absolute` callers pass. */
+
+/* ---------- Strings of lights ---------- */
+
+.lights {
+    pointer-events: none;
+}
+
+.lightsTop {
+    height: 1.25rem;
+}
+
+.lightsSide {
+    width: 1.25rem;
+}
+
+.wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* A bulb hangs from its socket: `top`/`left` place the socket on the wire, `rotate` points the glass. */
+.bulb {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: top center;
+    translate: -50% 0;
+}
+
+.socket {
+    width: 5px;
+    height: 5px;
+    border-radius: 1px;
+    background: #2a221c;
+}
+
+.glass {
+    width: 9px;
+    height: 13px;
+    border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+    background: var(--bulb-color);
+    box-shadow:
+        0 0 6px 1px var(--bulb-color),
+        0 0 16px 3px color-mix(in srgb, var(--bulb-color) 45%, transparent);
+    animation: bulb-twinkle var(--bulb-duration, 2.4s) ease-in-out infinite;
+    animation-delay: var(--bulb-delay, 0s);
+}
+
+/* Opacity only: the glow fades with the glass without repainting its shadow every frame. */
+@keyframes bulb-twinkle {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.35;
+    }
+}
+
+/* ---------- Hanging strand ---------- */
+
+.strand {
+    width: 1.25rem;
+    pointer-events: none;
+    transform-origin: top center;
+}
+
+.strandWire {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1.5px;
+    translate: -50% 0;
+    background: #4a3b2e;
+}
+
+/* A pendulum from the attachment point; rotate only, so it stays on the compositor. */
+.sway {
+    animation: strand-sway var(--sway-duration, 4s) ease-in-out infinite alternate;
+    animation-delay: var(--sway-delay, 0s);
+}
+
+@keyframes strand-sway {
+    from {
+        rotate: calc(-1 * var(--sway-angle, 5deg));
+    }
+    to {
+        rotate: var(--sway-angle, 5deg);
+    }
+}
+
+/* ---------- Tree ---------- */
+
+.tree {
+    filter: drop-shadow(0 0 28px rgb(212 130 43 / 0.25));
+}
+
+/* Extra light over each bulb painted in the image, so the tree's own lights twinkle. */
+.treeGlow {
+    position: absolute;
+    width: 10%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+    background: radial-gradient(circle, rgb(255 240 210 / 0.95) 0%, rgb(255 184 102 / 0.45) 32%, transparent 70%);
+    mix-blend-mode: screen;
+    animation: bulb-twinkle var(--bulb-duration, 2.4s) ease-in-out infinite;
+    animation-delay: var(--bulb-delay, 0s);
+}
+
+/* Centered on the tip of the tree. */
+.star {
+    position: absolute;
+    left: 49.3%;
+    top: 1%;
+    width: 18%;
+    translate: -50% -58%;
+    overflow: visible;
+}
+
+/* A soft glow behind the star, on the same center. */
+.starHalo {
+    position: absolute;
+    left: 49.3%;
+    top: 1%;
+    width: 40%;
+    aspect-ratio: 1;
+    translate: -50% -55%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(246 180 90 / 0.55) 0%, rgb(212 130 43 / 0.2) 35%, transparent 68%);
+    animation: star-glow 2.8s ease-in-out infinite;
+}
+
+.starShape {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: star-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes star-glow {
+    0%,
+    100% {
+        opacity: 0.35;
+    }
+    50% {
+        opacity: 0.8;
+    }
+}
+
+@keyframes star-pulse {
+    0%,
+    100% {
+        scale: 1;
+    }
+    50% {
+        scale: 1.08;
+    }
+}
+
+/* ---------- Gift boxes ---------- */
+
+.gift {
+    display: block;
+    height: auto;
+    /* Kept tight: the hero clips anything that spills below its bottom edge, where the presents rest. */
+    filter: drop-shadow(0 -2px 6px rgb(0 0 0 / 0.3));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .glass,
+    .sway,
+    .treeGlow,
+    .starHalo,
+    .starShape {
+        animation: none;
+    }
+}
