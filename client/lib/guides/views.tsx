@@ -1,4 +1,4 @@
-import { Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound } from "lucide-react";
+import { Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound, UtensilsCrossed } from "lucide-react";
 import { Term } from "@/components/guides/guide-term";
 import { OVERDUE_AFTER_DAYS } from "@/lib/helpers/dashboard";
 import { UserRole } from "@/lib/types/user";
@@ -279,6 +279,101 @@ export const VIEW_GUIDES: ViewGuide[] = [
     ],
   },
   {
+    id: "menu",
+    path: "/menu",
+    title: "Menú digital",
+    summary: "Cómo armar el menú que tus clientes ven desde el celular y mantenerlo al día.",
+    icon: UtensilsCrossed,
+    roles: BOTH,
+    steps: [
+      {
+        id: "sections",
+        target: "menu-sections",
+        title: "Secciones y categorías",
+        body: (
+          <>
+            <p>
+              El menú se ordena en <strong>secciones</strong>, como Comidas o Bebidas, y cada sección tiene <strong>categorías</strong>, como Pizzas o
+              Postres.
+            </p>
+            <p>Tocá una categoría para ver sus platos. El número al lado de cada una te dice cuántos platos tiene.</p>
+          </>
+        ),
+      },
+      {
+        id: "build",
+        target: "menu-build",
+        title: "Armalo en orden",
+        roles: ADMIN,
+        body: (
+          <>
+            <p>Primero creá una sección, después sus categorías y por último los platos de cada categoría.</p>
+            <p>Con el botón de los tres puntos de cada sección le cambiás el nombre, le sumás una categoría o la eliminás.</p>
+          </>
+        ),
+      },
+      {
+        id: "items",
+        target: "menu-items",
+        title: "Los platos de la categoría",
+        body: (context) =>
+          context.role === UserRole.ADMIN ? (
+            <>
+              <p>
+                Acá ves cada plato con su precio y su disponibilidad. Con <strong>Agregar plato</strong> o <strong>Editar</strong> cargás el nombre, el
+                precio, la descripción y las <Term id="opciones-plato">opciones</Term> que puede elegir el cliente.
+              </p>
+              <p>
+                Si un plato se agota, tocá <strong>Disponible</strong> para marcarlo como no disponible: deja de verse en el menú hasta que lo vuelvas a
+                activar.
+              </p>
+            </>
+          ) : (
+            <p>
+              Acá ves cada plato con su precio, sus <Term id="opciones-plato">opciones</Term> y si está disponible. Los platos no disponibles no se
+              muestran a los clientes.
+            </p>
+          ),
+      },
+      {
+        id: "preview",
+        target: "menu-preview",
+        title: "Miralo como tus clientes",
+        body: <p>Abrí el menú tal como lo ven tus clientes en el celular, con el color de este local y solo con lo que está disponible.</p>,
+      },
+      {
+        id: "copy",
+        target: "menu-copy",
+        title: "Usalo en otro local",
+        roles: ADMIN,
+        body: (
+          <p>
+            Si tenés más de un local, copiá este menú completo a otro con un solo paso. Solo se puede copiar a un local cuyo menú todavía esté vacío.
+          </p>
+        ),
+      },
+      {
+        id: "read-only",
+        title: "Para consultar",
+        roles: [UserRole.CASHIER],
+        body: <p>Podés ver el menú para responder las consultas de los clientes. Si hay que cambiar algo, avisale a un administrador.</p>,
+      },
+    ],
+    tips: [
+      {
+        id: "availability",
+        target: "menu-availability",
+        roles: ADMIN,
+        body: <p>Tocá acá para marcar el plato como disponible o no disponible. El cambio se ve enseguida en el menú de tus clientes.</p>,
+      },
+      {
+        id: "help",
+        target: "menu-help",
+        body: <p>Tocá los «?» o pasá el mouse por encima para ver una explicación rápida de cada parte del menú.</p>,
+      },
+    ],
+  },
+  {
     id: "customers",
     path: "/clientes",
     title: "Clientes",
@@ -480,7 +575,10 @@ export const VIEW_GUIDES: ViewGuide[] = [
         title: "Quién hizo qué, y cuándo",
         body: (
           <>
-            <p>Cada operación del negocio queda registrada: puntos, correcciones, canjes, altas de personal y cierres de sesión.</p>
+            <p>
+              Cada operación del negocio queda registrada: puntos, compras online, canjes, cambios en tu equipo, en las cuentas y en los programas, y
+              cierres de sesión.
+            </p>
             <p>Para empezar, elegí al menos un filtro: quién hizo la operación, a quién afectó o qué tipo de operación fue.</p>
           </>
         ),

@@ -23,10 +23,13 @@ export default async function DashboardRootLayout({ children, params }: { childr
     // Re-read on every render of the layout: a full load, or router.refresh() after a redemption is resolved.
     getPendingCount(),
   ]);
+  // TODO: read both from the organization's plan once the backend exposes which modules it includes.
+  const showPointsModule = true;
+  const showMenuModule = true;
   const activeColor = storefrontResult.ok ? storefrontResult.data.find((storefront) => storefront.id === payload.sf)?.color : null;
 
   return (
-    <DashboardShell orgId={orgId} role={payload.role} currentUser={currentUser.ok ? currentUser.data : null} storefronts={storefronts} activeStorefrontId={payload.sf} activeColor={activeColor} defaultCollapsed={defaultCollapsed} pendingExchangesCount={pendingCount.ok ? pendingCount.data : null}>
+    <DashboardShell orgId={orgId} role={payload.role} currentUser={currentUser.ok ? currentUser.data : null} storefronts={storefronts} activeStorefrontId={payload.sf} activeColor={activeColor} defaultCollapsed={defaultCollapsed} pendingExchangesCount={pendingCount.ok ? pendingCount.data : null} showPointsModule={showPointsModule} showMenuModule={showMenuModule}>
       {children}
     </DashboardShell>
   );
