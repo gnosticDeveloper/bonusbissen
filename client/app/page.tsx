@@ -4,6 +4,12 @@ import { ArrowRight, ArrowUpRight, Check, Gift, ScanLine, Sparkles } from "lucid
 import { BrandLockup } from "@/components/brand";
 import { LandingParticles } from "@/components/landing-particles";
 import { buttonVariants } from "@/components/ui/button";
+import { isChristmasSeason } from "@/lib/helpers/seasonal";
+import { cn } from "@/lib/helpers/utils";
+import { ChristmasLights, HangingLights } from "@/components/christmas/christmas-lights";
+import { ChristmasTree } from "@/components/christmas/christmas-tree";
+import { GiftBox } from "@/components/christmas/gift-box";
+import { SantaHat } from "@/components/christmas/santa-hat";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -81,10 +87,18 @@ const primaryCta = buttonVariants({
   className: "h-12 gap-2 rounded-2xl px-6 text-base font-semibold",
 });
 
+// The page is otherwise static: rebuilding it hourly lets the seasonal decorations below switch on and off
+// within an hour of the Argentine date changing, instead of staying frozen at the build's date.
+export const revalidate = 3600;
+
 export default async function HomePage() {
+  // Seasonal decorations (Dec 8 – Jan 6, Argentine date). Landing only, for now.
+  const christmas = isChristmasSeason();
+
   return (
     // The landing is designed on the dark "abismo" palette, whatever theme the visitor picked.
-    <div data-theme="abismo" className={styles.landing}>
+    <div data-theme="abismo" className={cn(styles.landing, "relative")}>
+      {christmas ? <TopLights /> : null}
       <a
         href="#contenido"
         className="sr-only z-50 rounded-lg bg-foreground p-3 text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
@@ -92,13 +106,13 @@ export default async function HomePage() {
         Saltar al contenido
       </a>
 
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6 sm:px-10">
+      <header className={cn("mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6 sm:px-10", christmas && "pt-10")}>
         <Link
           href="/"
           aria-label="Bonus Bissen, inicio"
           className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          <BrandLockup size="sm" />
+          <BrandLockup size="sm" markAccessory={christmas ? <SantaHat /> : undefined} />
         </Link>
         <nav aria-label="Navegación principal" className="flex items-center gap-5 sm:gap-8">
           <a href="#que-es" className="hidden text-sm text-foreground/70 transition-colors hover:text-foreground sm:inline">
@@ -181,7 +195,8 @@ export default async function HomePage() {
             </div>
             <ol className="mt-12 grid gap-4 md:grid-cols-3">
               {steps.map(({ icon: Icon, title, description }, index) => (
-                <li key={title} className="rounded-[28px] border border-white/10 bg-white/2.5 p-7 sm:p-8">
+                <li key={title} className="relative rounded-[28px] border border-white/10 bg-white/2.5 p-7 sm:p-8">
+                  {christmas ? <StepCardLights index={index} /> : null}
                   <div className="mb-9 flex items-center justify-between">
                     <span className="grid size-11 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
                       <Icon aria-hidden="true" className="size-5" />
@@ -196,8 +211,9 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="contact-title" className={styles.closing}>
-          <div className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
+        <section aria-labelledby="contact-title" className={cn(styles.closing, christmas && "relative overflow-hidden")}>
+          {christmas ? <ContactTopLights /> : null}
+          <div className="relative mx-auto max-w-6xl px-6 py-20 sm:py-28">
             <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
               <div>
                 <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-ink">
@@ -226,12 +242,14 @@ export default async function HomePage() {
                 </ul>
               </div>
 
-              <div className="flex flex-col gap-3">
+              {/* In season the cards make room on top for the tree and presents that stand on them. */}
+              <div className={cn("relative flex flex-col gap-3", christmas && "pt-32 sm:pt-42 lg:pt-52")}>
+                {christmas ? <ContactCardsDecorations /> : null}
                 {contacts.map((c) => (
                   <Link
                     key={c.href}
                     href={c.href}
-                    className="group flex items-center gap-4 rounded-sm border border-border bg-card p-4 transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    className="group relative flex items-center gap-4 rounded-sm border border-border bg-card p-4 transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     <span className="grid size-14 shrink-0 place-items-center rounded-sm bg-brand/15">
                       <img src={c.icon} alt="" aria-hidden="true" className="size-6" />
@@ -248,6 +266,7 @@ export default async function HomePage() {
                     />
                   </Link>
                 ))}
+                {christmas ? <ContactCardsStrands /> : null}
               </div>
             </div>
           </div>
@@ -304,6 +323,94 @@ export default async function HomePage() {
           </nav>
         </div>
       </footer>
+    </div>
+  );
+}
+
+/* ---------- Seasonal (Christmas) decorations ---------- */
+
+/** Lights across a full-width edge: fewer bulbs on phones so the scallops don't bunch up. */
+function Garland({ mobileBulbs, desktopBulbs, className }: { mobileBulbs: number; desktopBulbs: number; className: string }) {
+  return (
+    <>
+      <ChristmasLights bulbs={mobileBulbs} className={cn("absolute sm:hidden", className)} />
+      <ChristmasLights bulbs={desktopBulbs} className={cn("absolute hidden sm:block", className)} />
+    </>
+  );
+}
+
+/** The page's top edge: a full-width string, with strands dangling and swaying from it near both sides. */
+function TopLights() {
+  return (
+    <>
+      <Garland mobileBulbs={9} desktopBulbs={26} className="inset-x-0 top-0 z-20" />
+      <HangingLights bulbs={3} sway swayDuration={3.8} offset={1} className="absolute top-0 left-[1.5%] z-20 hidden sm:block" />
+      <HangingLights bulbs={4} sway swayDuration={4.6} swayDelay={2} offset={2} className="absolute top-0 right-[1.5%] z-20 hidden sm:block" />
+      {/* Strands cross the logo and navigation on phones (outer ones) and below xl (inner ones). */}
+      <HangingLights bulbs={6} sway swayDuration={5.2} swayDelay={1} swayAngle={3} className="absolute top-0 left-[5%] z-20 hidden xl:block" />
+      <HangingLights bulbs={5} sway swayDuration={4.1} swayDelay={3} swayAngle={4} offset={1} className="absolute top-0 right-[5%] z-20 hidden xl:block" />
+    </>
+  );
+}
+
+/**
+ * A different string on each "Cómo funciona" card: down the left side, along the top with strands hanging
+ * below, down the right side. The strands only show side by side (md+): stacked, they'd cover the next card.
+ * The side strings sit inside the page's 24px gutter on phones so they never overflow it.
+ */
+function StepCardLights({ index }: { index: number }) {
+  if (index === 0) return <ChristmasLights bulbs={5} edge="left" className="absolute inset-y-8 -left-1" />;
+  if (index === 2) return <ChristmasLights bulbs={5} edge="right" offset={2} className="absolute inset-y-8 -right-1" />;
+  return (
+    <>
+      <ChristmasLights bulbs={6} offset={1} className="absolute inset-x-8 -top-1.5" />
+      <HangingLights bulbs={3} sway swayDuration={3.6} className="absolute top-full left-1/4 hidden -translate-x-1/2 md:block" />
+      <HangingLights bulbs={2} sway swayDuration={4.3} swayDelay={1.2} offset={1} className="absolute top-full left-1/2 hidden -translate-x-1/2 md:block" />
+      <HangingLights bulbs={3} sway swayDuration={3.9} swayDelay={2.4} offset={2} className="absolute top-full left-3/4 hidden -translate-x-1/2 md:block" />
+    </>
+  );
+}
+
+/**
+ * The contact section's top edge: a string across the container's width with a swaying strand at each end.
+ * The strands stay short so they end above the "Contacto" eyebrow.
+ */
+function ContactTopLights() {
+  return (
+    <>
+      <Garland mobileBulbs={7} desktopBulbs={18} className="inset-x-6 top-0 sm:inset-x-[10%]" />
+      <HangingLights bulbs={3} sway swayDuration={4.4} className="absolute top-0 left-[10%] hidden -translate-x-1/2 sm:block" />
+      <HangingLights bulbs={3} sway swayDuration={3.7} swayDelay={1.5} offset={2} className="absolute top-0 right-[10%] hidden translate-x-1/2 sm:block" />
+    </>
+  );
+}
+
+/**
+ * The tree and presents stand on the top edge of the first contact card, at its right end, in the room the
+ * cards column makes for them (its top padding matches the tree's height: it is 1.29 times as tall as wide).
+ * On large screens a string also runs down the outer side of the cards.
+ */
+function ContactCardsDecorations() {
+  return (
+    <>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex h-32 items-end justify-end pr-4 sm:h-42 sm:pr-6 lg:h-52">
+        <GiftBox box="#d4822b" ribbon="#f0e5d9" className="w-8 sm:w-11 lg:w-13" />
+        <GiftBox box="#f0e5d9" ribbon="#d4822b" className="-ml-1 w-6 sm:w-8" />
+        <ChristmasTree className="-ml-2 w-24 sm:w-32 lg:w-40" />
+        <GiftBox box="#2a2522" ribbon="#d4822b" className="-ml-3 w-9 sm:-ml-4 sm:w-12 lg:w-14" />
+      </div>
+      <ChristmasLights bulbs={6} edge="right" offset={1} className="absolute -right-6 bottom-2 top-54 hidden lg:block" />
+    </>
+  );
+}
+
+/** Strands hanging from the bottom of the last contact card into the section's bottom padding. */
+function ContactCardsStrands() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full">
+      <HangingLights bulbs={2} sway swayDuration={3.9} className="absolute top-0 left-[22%] -translate-x-1/2" />
+      <HangingLights bulbs={3} sway swayDuration={4.6} swayDelay={1.4} offset={1} className="absolute top-0 left-1/2 hidden -translate-x-1/2 sm:block" />
+      <HangingLights bulbs={2} sway swayDuration={3.5} swayDelay={2.6} offset={2} className="absolute top-0 left-[78%] -translate-x-1/2" />
     </div>
   );
 }
