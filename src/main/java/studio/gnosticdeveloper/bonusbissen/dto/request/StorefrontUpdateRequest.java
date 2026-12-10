@@ -1,6 +1,9 @@
 package studio.gnosticdeveloper.bonusbissen.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.List;
 
 public record StorefrontUpdateRequest(
     @NotBlank String name,
@@ -10,7 +13,7 @@ public record StorefrontUpdateRequest(
     String province,
     String category,
     String color,
-    String hours,
+    @Valid @Size(max = 28) List<OpeningPeriodRequest> hours,
     String phone,
     String icon,
     String description,

@@ -1,5 +1,7 @@
 package studio.gnosticdeveloper.bonusbissen.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -7,8 +9,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningPeriodRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontCreateRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontUpdateRequest;
+import studio.gnosticdeveloper.bonusbissen.entity.OpeningPeriod;
 import studio.gnosticdeveloper.bonusbissen.entity.Organization;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 import studio.gnosticdeveloper.bonusbissen.exception.BadRequestException;
@@ -20,6 +24,9 @@ import studio.gnosticdeveloper.bonusbissen.repository.UserPointProgramRepository
 
 @Service
 public class StorefrontService {
+
+    private static final int MINUTES_PER_DAY = 24 * 60;
+    private static final int MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY;
 
     private final StorefrontRepository storefrontRepository;
     private final UserPointProgramRepository userPointProgramRepository;
@@ -71,7 +78,7 @@ public class StorefrontService {
         storefront.setOnline(request.online());
         storefront.setCategory(blankToNull(request.category()));
         storefront.setColor(blankToNull(request.color()));
-        storefront.setHours(blankToNull(request.hours()));
+        applyHours(storefront, request.hours());
         storefront.setPhone(blankToNull(request.phone()));
         storefront.setIconPath(blankToNull(request.icon()));
         storefront.setDescription(blankToNull(request.description()));
@@ -88,7 +95,7 @@ public class StorefrontService {
         storefront.setOnline(request.online());
         storefront.setCategory(blankToNull(request.category()));
         storefront.setColor(blankToNull(request.color()));
-        storefront.setHours(blankToNull(request.hours()));
+        applyHours(storefront, request.hours());
         storefront.setPhone(blankToNull(request.phone()));
         storefront.setIconPath(blankToNull(request.icon()));
         storefront.setDescription(blankToNull(request.description()));
@@ -124,6 +131,32 @@ public class StorefrontService {
         storefront.setAddress(resolved.address());
         storefront.setCity(resolved.city());
         storefront.setProvince(resolved.province());
+    }
+
+    /** Replaces the weekly schedule. Intervals may not overlap, counting ones that run past midnight into the next day. */
+    private void applyHours(Storefront storefront, List<OpeningPeriodRequest> requested) {
+        List<OpeningPeriodRequest> periods = requested == null ? List.of() : requested;
+        List<int[]> spans = new ArrayList<>();
+        for (OpeningPeriodRequest p : periods) {
+            int opens = p.opensAt().getHour() * 60 + p.opensAt().getMinute();
+            int closes = p.closesAt().getHour() * 60 + p.closesAt().getMinute();
+            int duration = closes > opens ? closes - opens : closes - opens + MINUTES_PER_DAY;
+            int start = (p.dayOfWeek() - 1) * MINUTES_PER_DAY + opens;
+            spans.add(new int[] { start, start + duration });
+        }
+        spans.sort(Comparator.comparingInt(span -> span[0]));
+        for (int i = 0; i < spans.size(); i++) {
+            int[] current = spans.get(i);
+            int[] next = spans.get((i + 1) % spans.size());
+            int nextStart = next[0] + (i + 1 == spans.size() ? MINUTES_PER_WEEK : 0);
+            if (current[1] > nextStart) {
+                throw new BadRequestException("Overlapping opening hours.", "Los horarios de atención no pueden superponerse.");
+            }
+        }
+        storefront.getHours().clear();
+        for (OpeningPeriodRequest p : periods) {
+            storefront.getHours().add(new OpeningPeriod(p.dayOfWeek(), p.opensAt(), p.closesAt()));
+        }
     }
 
     private static String blankToNull(String value) {
