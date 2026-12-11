@@ -1,5 +1,6 @@
 package studio.gnosticdeveloper.bonusbissen.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,23 +34,30 @@ public class StorefrontHoursService {
     private final StorefrontRepository storefrontRepository;
     private final StorefrontHourExceptionRepository exceptionRepository;
     private final HolidayRepository holidayRepository;
+    private final Clock clock;
 
-    public StorefrontHoursService(StorefrontRepository storefrontRepository, StorefrontHourExceptionRepository exceptionRepository, HolidayRepository holidayRepository) {
+    public StorefrontHoursService(
+        StorefrontRepository storefrontRepository,
+        StorefrontHourExceptionRepository exceptionRepository,
+        HolidayRepository holidayRepository,
+        Clock clock
+    ) {
         this.storefrontRepository = storefrontRepository;
         this.exceptionRepository = exceptionRepository;
         this.holidayRepository = holidayRepository;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<StorefrontHourException> listUpcoming(UUID storefrontId, UUID organizationId) {
         getOwned(storefrontId, organizationId);
-        return exceptionRepository.findByStorefrontIdAndDateGreaterThanEqualOrderByDate(storefrontId, LocalDate.now());
+        return exceptionRepository.findByStorefrontIdAndDateGreaterThanEqualOrderByDate(storefrontId, LocalDate.now(clock));
     }
 
     @Transactional
     public StorefrontHourException put(UUID storefrontId, LocalDate date, HourExceptionRequest request, UUID organizationId) {
         Storefront storefront = getOwned(storefrontId, organizationId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         if (date.isBefore(today) || date.isAfter(today.plusDays(MAX_DAYS_AHEAD))) {
             throw new BadRequestException("Exception date out of range: " + date + ".", "La fecha debe ser de hoy en adelante y dentro de los próximos dos años.");
         }

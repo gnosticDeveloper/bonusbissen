@@ -479,6 +479,19 @@ export const VIEW_GUIDES: ViewGuide[] = [
     ],
     tips: [
       {
+        id: "storefront-hours",
+        target: "storefront-hours",
+        body: (
+          <>
+            <p>
+              <strong>Nuevo:</strong> los horarios ahora se cargan por día, con varios turnos, feriados y fechas especiales. Abrilos desde este menú, en{" "}
+              <strong>Horarios</strong>.
+            </p>
+            <p>Revisá cada local: en los feriados figuran cerrados, salvo que indiques lo contrario.</p>
+          </>
+        ),
+      },
+      {
         id: "preview",
         target: "org-preview",
         body: <p>Mirá cómo ven tu negocio tus clientes desde el celular.</p>,

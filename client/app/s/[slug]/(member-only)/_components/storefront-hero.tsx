@@ -1,10 +1,22 @@
 import { MapPin } from "lucide-react";
 import { LogoTile } from "@/components/logo-tile";
+import { OpenStatusBadge } from "@/components/open-status-badge";
+import type { OpenStatus } from "@/lib/types/business";
 import type { StorefrontDiscoverInfo } from "@/lib/types/storefront";
 import { storefrontLogoUrl } from "./storefront-logo-url";
 
 /** Banner, logo and names of the storefront home. Without a banner the brand color fills its place. */
-export function StorefrontHero({ storefront, location }: { storefront: StorefrontDiscoverInfo; location: string | null }) {
+export function StorefrontHero({
+  storefront,
+  location,
+  status,
+}: {
+  storefront: StorefrontDiscoverInfo;
+  location: string | null;
+  /** "Abierto ahora" and the like; absent or UNKNOWN shows nothing. */
+  status?: OpenStatus | null;
+}) {
+  const hasStatus = !!status && status.state !== "UNKNOWN";
   return (
     <header>
       <div className="relative h-49 w-full overflow-hidden bg-brand">
@@ -28,12 +40,19 @@ export function StorefrontHero({ storefront, location }: { storefront: Storefron
           <p className="text-[15px] text-foreground/75">{storefront.name}</p>
         </div>
 
-        {location && (
+        {(location || hasStatus) && (
           <ul className="flex flex-wrap gap-2" aria-label="Datos del local">
-            <li className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-foreground/85">
-              <MapPin size={15} aria-hidden="true" />
-              {location}
-            </li>
+            {hasStatus && (
+              <li className="flex max-w-full">
+                <OpenStatusBadge status={status} size="md" />
+              </li>
+            )}
+            {location && (
+              <li className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-semibold text-foreground/85">
+                <MapPin size={15} aria-hidden="true" />
+                {location}
+              </li>
+            )}
           </ul>
         )}
       </div>

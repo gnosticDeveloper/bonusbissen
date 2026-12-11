@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/** {@code hours} left out (null) keeps the current weekly schedule; see also PUT /storefronts/{id}/hours. */
 public record StorefrontUpdateRequest(
     @NotBlank String name,
     boolean online,

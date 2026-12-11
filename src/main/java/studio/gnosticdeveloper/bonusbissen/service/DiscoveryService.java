@@ -1,6 +1,8 @@
 package studio.gnosticdeveloper.bonusbissen.service;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -9,9 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import studio.gnosticdeveloper.bonusbissen.dto.response.BusinessResponse;
 import studio.gnosticdeveloper.bonusbissen.dto.response.CityOption;
+import studio.gnosticdeveloper.bonusbissen.dto.response.OpenStatusResponse;
+import studio.gnosticdeveloper.bonusbissen.dto.response.OpeningPeriodResponse;
 import studio.gnosticdeveloper.bonusbissen.dto.response.PagedResponse;
 import studio.gnosticdeveloper.bonusbissen.dto.response.RewardResponse;
 import studio.gnosticdeveloper.bonusbissen.dto.response.StorefrontDiscoverResponse;
+import studio.gnosticdeveloper.bonusbissen.entity.OpeningPeriod;
 import studio.gnosticdeveloper.bonusbissen.entity.Organization;
 import studio.gnosticdeveloper.bonusbissen.entity.PointProgram;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
@@ -36,6 +41,7 @@ public class DiscoveryService {
     private final RewardResponseMapper rewardResponseMapper;
     private final StorageService storageService;
     private final SubscriptionGuard subscriptionGuard;
+    private final OpenStatusService openStatusService;
 
     public DiscoveryService(
         StorefrontRepository storefrontRepository,
@@ -43,7 +49,8 @@ public class DiscoveryService {
         PointTransactionRepository pointTransactionRepository,
         RewardResponseMapper rewardResponseMapper,
         StorageService storageService,
-        SubscriptionGuard subscriptionGuard
+        SubscriptionGuard subscriptionGuard,
+        OpenStatusService openStatusService
     ) {
         this.storefrontRepository = storefrontRepository;
         this.rewardRepository = rewardRepository;
@@ -51,14 +58,16 @@ public class DiscoveryService {
         this.rewardResponseMapper = rewardResponseMapper;
         this.storageService = storageService;
         this.subscriptionGuard = subscriptionGuard;
+        this.openStatusService = openStatusService;
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<BusinessResponse> discover(String city, UUID viewerUserId, Pageable pageable) {
         String cityFilter = city == null || city.isBlank() ? null : city.trim();
-        Page<BusinessResponse> page = storefrontRepository
-            .findDiscoverable(cityFilter, pageable)
-            .map(storefront -> toBusiness(storefront, viewerUserId));
+        Page<Storefront> storefronts = storefrontRepository.findDiscoverable(cityFilter, pageable);
+        // One batch for the whole page, not a few queries per card.
+        Map<UUID, OpenStatusResponse> statuses = openStatusService.statusOf(storefronts.getContent());
+        Page<BusinessResponse> page = storefronts.map(storefront -> toBusiness(storefront, viewerUserId, statuses.get(storefront.getId())));
         return PagedResponse.from(page);
     }
 
@@ -68,7 +77,8 @@ public class DiscoveryService {
             .findById(storefrontId)
             .map(storefront -> {
                 subscriptionGuard.requireAvailableToCustomers(storefront.getOrganization().getId());
-                return toBusiness(storefront, viewerUserId);
+                OpenStatusResponse status = openStatusService.statusOf(List.of(storefront)).get(storefront.getId());
+                return toBusiness(storefront, viewerUserId, status);
             })
             .orElseThrow(() ->
                 new NotFoundException(
@@ -106,7 +116,7 @@ public class DiscoveryService {
             );
     }
 
-    private BusinessResponse toBusiness(Storefront storefront, UUID viewerUserId) {
+    private BusinessResponse toBusiness(Storefront storefront, UUID viewerUserId, OpenStatusResponse openStatus) {
         PointProgram program = storefront.getPointProgram();
         Organization organization = storefront.getOrganization();
 
@@ -142,7 +152,12 @@ public class DiscoveryService {
             rewards,
             new BusinessResponse.Address(storefront.getAddress(), storefront.getCity(), storefront.getProvince()),
             imageUrl(organization.getLogoPath(), DeliveryVariant.THUMBNAIL),
-            imageUrl(organization.getBannerPath(), DeliveryVariant.CARD)
+            imageUrl(organization.getBannerPath(), DeliveryVariant.CARD),
+            storefront.getHours().stream()
+                .sorted(Comparator.comparingInt(OpeningPeriod::getDayOfWeek).thenComparing(OpeningPeriod::getOpensAt))
+                .map(OpeningPeriodResponse::from)
+                .toList(),
+            openStatus != null ? openStatus : OpenStatusResponse.UNKNOWN
         );
     }
 

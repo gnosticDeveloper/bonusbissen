@@ -1,5 +1,6 @@
 package studio.gnosticdeveloper.bonusbissen.controller;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,9 +18,11 @@ import studio.gnosticdeveloper.bonusbissen.repository.HolidayRepository;
 public class HolidayController {
 
     private final HolidayRepository holidayRepository;
+    private final Clock clock;
 
-    public HolidayController(HolidayRepository holidayRepository) {
+    public HolidayController(HolidayRepository holidayRepository, Clock clock) {
         this.holidayRepository = holidayRepository;
+        this.clock = clock;
     }
 
     /** National holidays and non-working days between {@code from} and {@code to}; defaults to the next 12 months. */
@@ -28,7 +31,7 @@ public class HolidayController {
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
     ) {
-        LocalDate start = from == null ? LocalDate.now() : from;
+        LocalDate start = from == null ? LocalDate.now(clock) : from;
         LocalDate end = to == null ? start.plusYears(1) : to;
         return holidayRepository.findByDateBetweenOrderByDate(start, end).stream().map(HolidayResponse::from).toList();
     }

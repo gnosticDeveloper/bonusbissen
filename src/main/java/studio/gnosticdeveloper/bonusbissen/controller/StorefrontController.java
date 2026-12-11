@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import studio.gnosticdeveloper.bonusbissen.dto.request.HourExceptionRequest;
+import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningHoursRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontCreateRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontUpdateRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.response.HourExceptionResponse;
@@ -99,6 +100,16 @@ public class StorefrontController {
         @AuthenticationPrincipal AuthenticatedPrincipal principal
     ) {
         return StorefrontResponse.from(storefrontService.update(id, request, principal.organizationId()));
+    }
+
+    @PutMapping("/{id}/hours")
+    @PreAuthorize("hasRole('ADMIN')")
+    public StorefrontResponse replaceHours(
+        @PathVariable UUID id,
+        @Valid @RequestBody OpeningHoursRequest request,
+        @AuthenticationPrincipal AuthenticatedPrincipal principal
+    ) {
+        return StorefrontResponse.from(storefrontService.replaceHours(id, request.hours(), principal.organizationId()));
     }
 
     @DeleteMapping("/{id}")

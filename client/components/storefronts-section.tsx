@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Storefront } from "@/lib/types/storefront";
 import { StorefrontCard } from "./storefront-card";
 import { StorefrontForm } from "./storefront-form";
+import { StorefrontHoursManager } from "./storefront-hours-manager";
 import { useModal } from "./modal";
 import { ActionResult } from "@/lib/api";
 import { cn } from "@/lib/helpers/utils";
@@ -25,6 +26,12 @@ export function StorefrontsSection({ storefronts, className }: { storefronts: Ac
     open(<StorefrontForm storefront={sf} onDone={close} />, {
       title: "Editar sucursal",
       description: `Cambiá los datos de "${sf.name}".`,
+    });
+
+  const openHours = (sf: Storefront) =>
+    open(<StorefrontHoursManager storefront={sf} onDone={close} />, {
+      title: "Horarios de atención",
+      description: `Cuándo abre "${sf.name}". Tus clientes ven si está abierta en este momento.`,
     });
 
   if (!storefronts.ok) {
@@ -62,7 +69,7 @@ export function StorefrontsSection({ storefronts, className }: { storefronts: Ac
         )}
 
         {storefronts.data.map((sf) => (
-          <StorefrontCard key={sf.id} storefront={sf} onEdit={() => openEdit(sf)} />
+          <StorefrontCard key={sf.id} storefront={sf} onEdit={() => openEdit(sf)} onEditHours={() => openHours(sf)} />
         ))}
       </CardContent>
     </Card>

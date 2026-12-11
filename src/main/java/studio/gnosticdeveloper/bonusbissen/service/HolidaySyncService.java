@@ -1,5 +1,6 @@
 package studio.gnosticdeveloper.bonusbissen.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -29,17 +30,20 @@ public class HolidaySyncService {
     private final HolidayClient holidayClient;
     private final HolidayRepository holidayRepository;
     private final TransactionTemplate transactionTemplate;
+    private final Clock clock;
     private final boolean enabled;
 
     public HolidaySyncService(
         HolidayClient holidayClient,
         HolidayRepository holidayRepository,
         TransactionTemplate transactionTemplate,
+        Clock clock,
         @Value("${app.holidays.enabled:true}") boolean enabled
     ) {
         this.holidayClient = holidayClient;
         this.holidayRepository = holidayRepository;
         this.transactionTemplate = transactionTemplate;
+        this.clock = clock;
         this.enabled = enabled;
     }
 
@@ -48,7 +52,8 @@ public class HolidaySyncService {
         runSafely();
     }
 
-    @Scheduled(cron = "${app.holidays.sync-cron}")
+    // The cron is read in Argentine time too, not the server's zone.
+    @Scheduled(cron = "${app.holidays.sync-cron}", zone = "America/Argentina/Buenos_Aires")
     public void runScheduledSync() {
         runSafely();
     }
@@ -59,7 +64,7 @@ public class HolidaySyncService {
             return;
         }
         try {
-            int synced = sync(LocalDate.now());
+            int synced = sync(LocalDate.now(clock));
             log.info("Synced {} holiday(s)", synced);
         } catch (Exception e) {
             log.error("Holiday sync failed", e);

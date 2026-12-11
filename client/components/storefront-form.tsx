@@ -71,10 +71,6 @@ export function StorefrontForm({ storefront, onDone }: { storefront?: Storefront
         </Field>
       </div>
 
-      <Field label="Horario" htmlFor="sf-hours">
-        <Input defaultValue={storefront?.hours ?? ""} id="sf-hours" name="hours" placeholder="Lun a Sáb · 8:00 - 21:00" />
-      </Field>
-
       <Field label="Descripción" htmlFor="sf-desc">
         <Textarea
           defaultValue={storefront?.description ?? ""}

@@ -95,7 +95,10 @@ public class StorefrontService {
         storefront.setOnline(request.online());
         storefront.setCategory(blankToNull(request.category()));
         storefront.setColor(blankToNull(request.color()));
-        applyHours(storefront, request.hours());
+        // Left out, the schedule is kept: the dashboard edits it on its own (replaceHours).
+        if (request.hours() != null) {
+            applyHours(storefront, request.hours());
+        }
         storefront.setPhone(blankToNull(request.phone()));
         storefront.setIconPath(blankToNull(request.icon()));
         storefront.setDescription(blankToNull(request.description()));
@@ -103,6 +106,14 @@ public class StorefrontService {
         if (request.active() != null) {
             storefront.setActive(request.active());
         }
+        return storefrontRepository.save(storefront);
+    }
+
+    /** Replaces only the weekly schedule, with the same validation as create and update. */
+    @Transactional
+    public Storefront replaceHours(UUID id, List<OpeningPeriodRequest> hours, UUID organizationId) {
+        Storefront storefront = getOwned(id, organizationId);
+        applyHours(storefront, hours);
         return storefrontRepository.save(storefront);
     }
 

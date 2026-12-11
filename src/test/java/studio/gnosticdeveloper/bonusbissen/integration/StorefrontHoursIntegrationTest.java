@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningHoursRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningPeriodRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontCreateRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontUpdateRequest;
@@ -51,6 +52,39 @@ class StorefrontHoursIntegrationTest extends AbstractIntegrationTest {
             StorefrontResponse.class
         );
         assertThat(updated.getBody().hours()).containsExactly(new OpeningPeriodResponse(2, LocalTime.of(8, 0), LocalTime.of(12, 0)));
+    }
+
+    /**
+     * This test exists because the frontend handles storefront information and business hours separately using two different modals. This approach helps avoid overwhelming users with too much information at once.
+     */
+    @Test
+    void anUpdateWithoutHoursKeepsThemAndTheHoursEndpointReplacesThem() {
+        createEmployee("hrs3-admin", TEST_USER_PASSWORD, StaffRole.ADMIN);
+        createEmployee("hrs3-cashier", TEST_USER_PASSWORD, StaffRole.CASHIER);
+        String token = loginEmployee("hrs3-admin", TEST_USER_PASSWORD);
+        String cashier = loginEmployee("hrs3-cashier", TEST_USER_PASSWORD);
+        String id = create(token, List.of(period(1, "09:00", "13:00")), StorefrontResponse.class).getBody().id().toString();
+
+        ResponseEntity<StorefrontResponse> updated = restTemplate.exchange(
+            baseUrl() + "/storefronts/" + id,
+            HttpMethod.PATCH,
+            authed(token, new StorefrontUpdateRequest("Renombrada", true, null, null, null, null, null, null, null, null, null, null)),
+            StorefrontResponse.class
+        );
+        assertThat(updated.getBody().name()).isEqualTo("Renombrada");
+        assertThat(updated.getBody().hours()).containsExactly(new OpeningPeriodResponse(1, LocalTime.of(9, 0), LocalTime.of(13, 0)));
+
+        String hoursUrl = baseUrl() + "/storefronts/" + id + "/hours";
+        ResponseEntity<StorefrontResponse> replaced = restTemplate.exchange(
+            hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of(period(3, "10:00", "18:00")))), StorefrontResponse.class
+        );
+        assertThat(replaced.getBody().hours()).containsExactly(new OpeningPeriodResponse(3, LocalTime.of(10, 0), LocalTime.of(18, 0)));
+
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of(period(1, "09:00", "13:00"), period(1, "12:00", "15:00")))), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(null)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(cashier, new OpeningHoursRequest(List.of())), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        // An empty list clears the schedule.
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of())), StorefrontResponse.class).getBody().hours()).isEmpty();
     }
 
     @Test
