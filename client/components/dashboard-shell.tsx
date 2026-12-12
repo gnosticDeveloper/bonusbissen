@@ -30,6 +30,10 @@ type DashboardShellProps = {
   defaultCollapsed?: boolean;
   /** Open redemptions of the organization, shown on the "Validación de canjes" item; `null` when it couldn't be read. */
   pendingExchangesCount?: number | null;
+  /** Shows the points/loyalty module's links in the sidebar. */
+  showPointsModule: boolean;
+  /** Shows the digital menu module's links in the sidebar. */
+  showMenuModule: boolean;
   children: React.ReactNode;
 };
 
@@ -204,6 +208,8 @@ export function DashboardShell({
   activeColor,
   defaultCollapsed = false,
   pendingExchangesCount = null,
+  showPointsModule,
+  showMenuModule,
 }: DashboardShellProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   // El valor inicial viene del servidor, así que el primer render del cliente ya
@@ -286,7 +292,7 @@ export function DashboardShell({
           </AnimatePresence>
 
           <NavScroller>
-            <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => {}} collapsed={collapsed} />
+            <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => {}} collapsed={collapsed} showPoints={showPointsModule} showMenu={showMenuModule} />
           </NavScroller>
 
           <div className={cn("mt-auto flex items-center", collapsed && "justify-center")}>
@@ -372,7 +378,7 @@ export function DashboardShell({
         </div>
         <StorefrontSwitcher storefronts={storefronts} activeStorefrontId={activeStorefrontId} />
         <NavScroller>
-          <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => setIsDrawerOpen(false)} />
+          <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => setIsDrawerOpen(false)} showPoints={showPointsModule} showMenu={showMenuModule} />
         </NavScroller>
         <div className="mt-auto">
           <UserMenu slug={orgId} user={currentUser} />

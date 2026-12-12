@@ -41,7 +41,6 @@ const storefrontSchema = z
     province: z.string().trim().min(1, "Completá la provincia.").max(120, "La provincia es demasiado larga."),
     color: z.string().regex(/^#[0-9a-f]{6}$/i, "Elegí un color válido."),
     category: z.string().trim().max(80, "El rubro no puede superar los 80 caracteres."),
-    hours: optionalText,
     description: z.string().trim().max(2000, "La descripción es demasiado larga."),
   });
 

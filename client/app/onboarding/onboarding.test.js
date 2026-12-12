@@ -152,7 +152,7 @@ function withoutAdminSession() {
 function branch(overrides = {}) { return { id: SF, name: "Centro", active: true, online: true, ...overrides }; }
 function program(overrides = {}) { return { id: PROGRAM, name: "Beneficios", unitLabel: "puntos", active: true, storefronts: [{ id: SF, name: "Centro" }], ...overrides }; }
 function branchForm(overrides = {}) {
-  return form({ name: "Centro", online: "false", address: "Urquiza 742", city: "Rosario", province: "Santa Fe", color: "#d4822b", category: "", hours: "", description: "", ...overrides });
+  return form({ name: "Centro", online: "false", address: "Urquiza 742", city: "Rosario", province: "Santa Fe", color: "#d4822b", category: "", description: "", ...overrides });
 }
 function programForm(overrides = {}) { return form({ name: "Beneficios", unitLabel: "puntos", storefrontId: SF, ...overrides }); }
 function loginForm() { return form({ identifier: "ana", password: "NotStored123!", organizationId: OTHER_ORG }); }

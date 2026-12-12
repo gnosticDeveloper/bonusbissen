@@ -3,8 +3,23 @@
 import { useMemo, useState } from "react";
 import { Field, Input } from "@/components/ui/input";
 import { fetchProvincias, fetchLocalidades, fetchCalles, type GeorefItem } from "@/lib/georef";
+import type { PagedRequestFunction } from "@/lib/demo/types";
 import { Autocomplete } from "./autocomplete-input";
 
+/** Placeholder for fields that are disabled until the previous one is chosen; never called. */
+const noResults: PagedRequestFunction<GeorefItem> = async () => ({ items: [], page: 0, size: 0, totalElements: 0, totalPages: 0 });
+
+/** A search that ends in digits ("Urquiza 742") usually has the street number in it. */
+const TRAILING_NUMBER = /\s(\d+)\s*$/;
+
+/** Same 40px box as the "Altura" `Input`, so selected chips and search inputs line up in every row. */
+const fieldBox = "h-10 rounded-lg py-0";
+
+/**
+ * Province → city → street (GeoRef) and street number. Every field is visible from
+ * the start and unlocks in order, so the "Altura" field is always in sight next
+ * to "Calle". Submits `province`, `city` and the combined `address` as hidden inputs.
+ */
 export function AddressSelector({
   initialProvince,
   initialCity,
@@ -18,36 +33,43 @@ export function AddressSelector({
   const [city, setCity] = useState<GeorefItem | null>(initialCity ? { id: "", nombre: initialCity } : null);
   const [street, setStreet] = useState<GeorefItem | null>(null);
   const [streetNumber, setStreetNumber] = useState("");
+  const [streetQuery, setStreetQuery] = useState("");
 
   const fetchLocalidadesFn = useMemo(() => (province ? fetchLocalidades(province.nombre) : null), [province]);
   const fetchCallesFn = useMemo(() => (province && city ? fetchCalles(province.nombre, city.nombre) : null), [province, city]);
 
-  const addressValue = street ? `${street.nombre} ${streetNumber}`.trim() : (initialAddress ?? "");
+  const addressValue = street ? `${street.nombre} ${streetNumber.trim()}`.trim() : (initialAddress ?? "");
+  const typedNumber = !street ? TRAILING_NUMBER.exec(streetQuery)?.[1] : undefined;
+  const numberHint = typedNumber
+    ? `¿“${typedNumber}” es la altura? Buscá solo el nombre de la calle y cargá la altura en el campo Altura.`
+    : "";
+
+  function resetStreet() {
+    setStreet(null);
+    setStreetNumber("");
+    setStreetQuery("");
+  }
 
   function selectProvince(item: GeorefItem) {
     setProvince(item);
     setCity(null);
-    setStreet(null);
-    setStreetNumber("");
+    resetStreet();
   }
 
   function clearProvince() {
     setProvince(null);
     setCity(null);
-    setStreet(null);
-    setStreetNumber("");
+    resetStreet();
   }
 
   function selectCity(item: GeorefItem) {
     setCity(item);
-    setStreet(null);
-    setStreetNumber("");
+    resetStreet();
   }
 
   function clearCity() {
     setCity(null);
-    setStreet(null);
-    setStreetNumber("");
+    resetStreet();
   }
 
   return (
@@ -56,7 +78,7 @@ export function AddressSelector({
       <input type="hidden" name="city" value={city?.nombre ?? ""} />
       <input type="hidden" name="address" value={addressValue} />
 
-      <div className="flex flex-col sm:flex-row justify-between gap-3 items-stretch">
+      <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row">
         <Field className="min-w-0 w-full sm:flex-1" label="Provincia" htmlFor="sf-province" required>
           <Autocomplete<GeorefItem>
             inputId="sf-province"
@@ -68,66 +90,74 @@ export function AddressSelector({
             displayKeys={["nombre"]}
             placeholder="Santa Fe"
             showPicture={false}
+            className={fieldBox}
           />
         </Field>
 
-        <Field className="min-w-0 w-full sm:flex-1" label="Localidad" htmlFor="sf-city" required>
-          {province ? (
-            <Autocomplete<GeorefItem>
-              key={province.nombre}
-              inputId="sf-city"
-              selected={city}
-              onSelect={selectCity}
-              onClear={clearCity}
-              fetchFn={fetchLocalidadesFn!}
-              getId={(item) => item.id}
-              displayKeys={["nombre"]}
-              placeholder="Rosario"
-              showPicture={false}
-            />
-          ) : (
-            <p className="rounded-xl border border-dashed border-border px-3.5 py-2.5 text-sm text-foreground/80">Elegí una provincia primero.</p>
-          )}
+        <Field className="min-w-0 w-full sm:flex-1" label="Localidad" htmlFor="sf-city" required helpText="Elegí una provincia primero." showHelp={!province}>
+          <Autocomplete<GeorefItem>
+            key={province?.nombre ?? "no-province"}
+            inputId="sf-city"
+            selected={city}
+            onSelect={selectCity}
+            onClear={clearCity}
+            fetchFn={fetchLocalidadesFn ?? noResults}
+            disabled={!province}
+            getId={(item) => item.id}
+            displayKeys={["nombre"]}
+            placeholder="Rosario"
+            showPicture={false}
+            className={fieldBox}
+          />
         </Field>
       </div>
 
-      <div className="min-w-0">
-        <Field label="Calle" htmlFor="sf-street" required>
-          {city ? (
-            <Autocomplete<GeorefItem>
-              key={`${province?.nombre}-${city.nombre}`}
-              inputId="sf-street"
-              selected={street}
-              onSelect={setStreet}
-              onClear={() => setStreet(null)}
-              fetchFn={fetchCallesFn!}
-              getId={(item) => item.id}
-              displayKeys={["nombre"]}
-              placeholder="Urquiza"
-              showPicture={false}
-            />
-          ) : (
-            <p className="rounded-xl border border-dashed border-border px-3.5 py-2.5 text-sm text-foreground/80">Elegí una localidad primero.</p>
-          )}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem]">
+        <Field
+          className="min-w-0"
+          label="Calle"
+          htmlFor="sf-street"
+          required
+          helpText={!city ? "Elegí una localidad primero." : typedNumber ? numberHint : undefined}
+        >
+          <Autocomplete<GeorefItem>
+            key={`${province?.nombre ?? ""}-${city?.nombre ?? "no-city"}`}
+            inputId="sf-street"
+            selected={street}
+            onSelect={setStreet}
+            onClear={resetStreet}
+            onQueryChange={setStreetQuery}
+            fetchFn={fetchCallesFn ?? noResults}
+            disabled={!city}
+            describedBy={city && typedNumber ? "sf-street-number-hint" : undefined}
+            getId={(item) => item.id}
+            displayKeys={["nombre"]}
+            placeholder="Urquiza"
+            showPicture={false}
+            className={fieldBox}
+          />
+          {/* Visually hidden so the row stays aligned; still announced while typing. The "?" shows the same text. */}
+          <p id="sf-street-number-hint" role="status" className="sr-only">
+            {city && typedNumber ? numberHint : ""}
+          </p>
+        </Field>
+
+        <Field className="min-w-0" label="Altura" htmlFor="sf-street-number" helpText="Elegí la calle primero." showHelp={!street}>
+          <Input
+            id="sf-street-number"
+            value={streetNumber}
+            onChange={(e) => setStreetNumber(e.target.value)}
+            disabled={!street}
+            placeholder="742"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={20}
+          />
         </Field>
       </div>
-
-      {street && (
-        <div className="sm:col-span-3">
-          <Field label="Altura" htmlFor="sf-street-number">
-            <Input
-              id="sf-street-number"
-              value={streetNumber}
-              onChange={(e) => setStreetNumber(e.target.value)}
-              placeholder="742"
-              inputMode="numeric"
-            />
-          </Field>
-        </div>
-      )}
 
       {!street && initialAddress && (
-        <p className="text-xs text-foreground/80 sm:col-span-3">
+        <p className="text-xs text-foreground/80">
           Dirección actual: <span className="text-foreground">{initialAddress}</span>. Buscá y seleccioná una calle para reemplazarla.
         </p>
       )}

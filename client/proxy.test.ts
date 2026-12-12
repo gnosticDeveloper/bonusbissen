@@ -204,6 +204,30 @@ test("onboarding never refreshes an invalid signed session and deletes its cooki
   }
 });
 
+test("public menu and cart stay open to guests, even with a rejected session, and never redirect", async () => {
+  const { refreshCalls } = mockBackend(() => new Response(null, { status: 401 }));
+  const scenarios: [Record<string, string>, boolean][] = [
+    [{}, false],
+    [{ access_token: await jwt("USER", true), bb_user_rt: rawToken() }, false],
+    [{ access_token: await jwt("USER", true), bb_user_rt: rawToken() }, true],
+  ];
+  for (const path of ["/s/sf-1/menu", "/s/sf-1/menu/carrito"]) {
+    for (const [cookies, action] of scenarios) {
+      const response = await proxy(request(path, cookies, action));
+      assert.equal(response.headers.get("location"), null, `${path} must not redirect`);
+      assert.notEqual(response.status, 307);
+    }
+  }
+  assert.ok(refreshCalls.length > 0, "an expired session with a refresh cookie is renewed");
+});
+
+test("the menu pattern does not open other storefront routes", async () => {
+  for (const path of ["/s/sf-1/inicio", "/s/sf-1/menu-privado", "/s/sf-1/recompensas"]) {
+    const response = await proxy(request(path));
+    assert.equal(response.status, 307);
+  }
+});
+
 test("public landing does not open protected routes or similar prefixes", async () => {
   for (const path of ["/b", "/d/private", "/onboarding-private", "/billing-private", "/billing/private"]) {
     const response = await proxy(request(path));

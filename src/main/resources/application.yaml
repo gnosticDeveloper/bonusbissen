@@ -86,6 +86,11 @@ app:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:unset}
     api-key: ${CLOUDINARY_API_KEY:unset}
     api-secret: ${CLOUDINARY_API_SECRET:unset}
+  holidays:
+    # Argentine national holidays from https://api.argentinadatos.com, synced monthly and once at startup.
+    enabled: ${HOLIDAYS_SYNC_ENABLED:true}
+    base-url: ${HOLIDAYS_BASE_URL:https://api.argentinadatos.com/v1}
+    sync-cron: ${HOLIDAYS_SYNC_CRON:0 0 3 1 * *}
   georef:
     # https://datos.gob.ar/georef. Disabled -> address stored as typed, city null.
     enabled: ${GEOREF_ENABLED:true}

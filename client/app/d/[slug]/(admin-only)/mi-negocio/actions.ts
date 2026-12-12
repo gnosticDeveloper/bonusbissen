@@ -5,7 +5,8 @@ import { dashboardRequest, ActionResult } from "@/lib/api";
 import { FormState } from "@/lib/types/dashboard";
 import { Organization } from "@/lib/types/organization";
 import { validateImageUpload } from "@/lib/image-upload";
-import { Storefront, StorefrontPayload } from "@/lib/types/storefront";
+import { Holiday, HourException, OpeningPeriod, Storefront, StorefrontPayload, TimeRange } from "@/lib/types/storefront";
+import { dayOverlapError, TIME_PATTERN, weeklyOverlapError } from "@/lib/helpers/opening-hours";
 import { PointProgram, PointProgramCreateRequest } from "@/lib/types/point-program";
 import { pointProgramUpdatePayloadFrom } from "@/lib/helpers/point-program-settings";
 import { parseOrError } from "@/lib/action-helpers";
@@ -35,7 +36,6 @@ const storefrontSchema = z.object({
   province: optionalText(120, "La provincia no puede superar los 120 caracteres."),
   category: optionalText(80, "El rubro no puede superar los 80 caracteres."),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Elegí un color válido.").optional(),
-  hours: optionalText(255, "El horario no puede superar los 255 caracteres."),
   description: optionalText(2000, "La descripción no puede superar los 2000 caracteres."),
 });
 
@@ -138,6 +138,88 @@ export async function deactivateStorefront(id: string): Promise<ActionResult<voi
   const result = await dashboardRequest<void>(`/storefronts/${id}`, { method: "DELETE" });
   if (result.ok) revalidatePath(PATH, "page");
   return result;
+}
+
+// --- Opening hours ---
+// Edited apart from the storefront form, in their own modal. The backend applies the same rules;
+// checking here first gives a clear message without a round trip.
+
+const storefrontIdSchema = z.uuid("La sucursal ya no está disponible. Volvé a cargar la página.");
+const timeSchema = z.string().regex(TIME_PATTERN, "Completá los horarios con el formato HH:mm.");
+const rangeSchema = z.object({ opensAt: timeSchema, closesAt: timeSchema });
+const MAX_WEEKLY_RANGES = 28;
+const MAX_DAY_RANGES = 8;
+
+const weeklyHoursSchema = z
+  .array(rangeSchema.extend({ dayOfWeek: z.number().int().min(1).max(7) }))
+  .max(MAX_WEEKLY_RANGES, `Podés cargar hasta ${MAX_WEEKLY_RANGES} turnos por semana.`)
+  .superRefine((hours, ctx) => {
+    const error = weeklyOverlapError(hours as OpeningPeriod[]);
+    if (error) ctx.addIssue({ code: "custom", message: error });
+  });
+
+const hourExceptionSchema = z
+  .object({
+    closed: z.boolean(),
+    hours: z.array(rangeSchema).max(MAX_DAY_RANGES, `Podés cargar hasta ${MAX_DAY_RANGES} turnos por día.`),
+  })
+  .superRefine((value, ctx) => {
+    if (value.closed && value.hours.length > 0) ctx.addIssue({ code: "custom", message: "Un día cerrado no puede tener horarios." });
+    const error = dayOverlapError(value.hours);
+    if (error) ctx.addIssue({ code: "custom", message: error });
+  });
+
+const dateSchema = z.iso.date("Elegí una fecha válida.");
+
+export async function updateStorefrontHours(id: string, hours: OpeningPeriod[]): Promise<ActionResult<Storefront>> {
+  const storefrontId = parseOrError(storefrontIdSchema, id);
+  if (!storefrontId.ok) return storefrontId;
+  const body = parseOrError(weeklyHoursSchema, hours);
+  if (!body.ok) return body;
+
+  const result = await dashboardRequest<Storefront>(`/storefronts/${storefrontId.data}/hours`, {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ hours: body.data }),
+  });
+  if (result.ok) revalidatePath(PATH, "page");
+  return result;
+}
+
+/** National holidays of the next 12 months. */
+export async function getHolidays(): Promise<ActionResult<Holiday[]>> {
+  return await dashboardRequest<Holiday[]>("/holidays", { cache: "no-store" });
+}
+
+/** The storefront's overrides from today on. */
+export async function getHourExceptions(id: string): Promise<ActionResult<HourException[]>> {
+  const storefrontId = parseOrError(storefrontIdSchema, id);
+  if (!storefrontId.ok) return storefrontId;
+  return await dashboardRequest<HourException[]>(`/storefronts/${storefrontId.data}/hour-exceptions`, { cache: "no-store" });
+}
+
+export async function saveHourException(id: string, date: string, exception: { closed: boolean; hours: TimeRange[] }): Promise<ActionResult<HourException>> {
+  const storefrontId = parseOrError(storefrontIdSchema, id);
+  if (!storefrontId.ok) return storefrontId;
+  const day = parseOrError(dateSchema, date);
+  if (!day.ok) return day;
+  const body = parseOrError(hourExceptionSchema, exception);
+  if (!body.ok) return body;
+
+  return await dashboardRequest<HourException>(`/storefronts/${storefrontId.data}/hour-exceptions/${day.data}`, {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body.data),
+  });
+}
+
+/** Removes the override: the date goes back to closed on a holiday, weekly hours otherwise. */
+export async function deleteHourException(id: string, date: string): Promise<ActionResult<void>> {
+  const storefrontId = parseOrError(storefrontIdSchema, id);
+  if (!storefrontId.ok) return storefrontId;
+  const day = parseOrError(dateSchema, date);
+  if (!day.ok) return day;
+  return await dashboardRequest<void>(`/storefronts/${storefrontId.data}/hour-exceptions/${day.data}`, { method: "DELETE" });
 }
 
 // --- Point programs ---

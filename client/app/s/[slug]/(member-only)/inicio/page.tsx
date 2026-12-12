@@ -8,6 +8,7 @@ import { PointsHeroCard } from "../_components/points-hero-card";
 import { RewardRail } from "../_components/reward-rail";
 import { StorefrontAbout } from "../_components/storefront-about";
 import { StorefrontHero } from "../_components/storefront-hero";
+import { StorefrontHours } from "../_components/storefront-hours";
 import { getBusinessByStorefrontId, getMemberPoints } from "./actions";
 
 const RAIL_SIZE = 6;
@@ -35,7 +36,7 @@ export default async function MemberOnlyHomePage({ params }: { params: Promise<{
 
   return (
     <>
-      <StorefrontHero storefront={storefront} location={joinParts([address?.city, address?.province])} />
+      <StorefrontHero storefront={storefront} location={joinParts([address?.city, address?.province])} status={business?.openStatus} />
 
       <main className="mx-auto flex w-full max-w-107.5 flex-col px-5 py-6 text-foreground">
         <PointsHeroCard
@@ -92,7 +93,10 @@ export default async function MemberOnlyHomePage({ params }: { params: Promise<{
 
         <div className="mt-9">
           {business ? (
-            <StorefrontAbout description={business.description || null} address={joinParts([address?.street, address?.city, address?.province])} />
+            <div className="flex flex-col gap-9">
+              <StorefrontAbout description={business.description || null} address={joinParts([address?.street, address?.city, address?.province])} />
+              <StorefrontHours hours={business.hours ?? []} today={business.openStatus?.today ?? null} />
+            </div>
           ) : (
             <ErrorState title="No pudimos cargar la información del local" />
           )}

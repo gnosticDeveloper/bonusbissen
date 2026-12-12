@@ -3,18 +3,30 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   BadgeCheck,
+  Building2,
   Check,
   ChevronDown,
   ClipboardList,
   Coins,
   Gift,
+  KeyRound,
   ListFilter,
   Loader2,
   LogOut,
+  Settings2,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
+  Store,
+  Undo2,
+  UserCheck,
+  UserCog,
+  UserMinus,
+  UserPen,
   UserPlus,
   UserRoundPlus,
+  UserX,
+  Waypoints,
   X,
   XCircle,
   type LucideIcon,
@@ -101,6 +113,90 @@ const OPERATIONS: OperationOption[] = [
     description: "Canje cancelado con devolución de puntos",
     icon: X,
     color: "bg-orange-500/10 text-orange-800 dark:text-orange-300",
+  },
+  {
+    id: "ONLINE_PURCHASE_GRANT",
+    label: "Compra online",
+    description: "Puntos sumados por una compra en la tienda online",
+    icon: ShoppingCart,
+    color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  },
+  {
+    id: "ONLINE_PURCHASE_REFUND",
+    label: "Reembolso de compra online",
+    description: "Puntos descontados por el reembolso de una compra online",
+    icon: Undo2,
+    color: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  },
+  {
+    id: "STAFF_ROLE_UPDATE",
+    label: "Cambio de rol",
+    description: "Se cambió el rol de alguien del personal; tiene que volver a iniciar sesión",
+    icon: UserCog,
+    color: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
+  },
+  {
+    id: "STAFF_STOREFRONTS_UPDATE",
+    label: "Sucursales del personal",
+    description: "Se asignaron o quitaron sucursales a alguien del personal",
+    icon: Store,
+    color: "bg-sky-500/10 text-sky-800 dark:text-sky-300",
+  },
+  {
+    id: "STAFF_DEACTIVATE",
+    label: "Baja de personal",
+    description: "Alguien dejó de formar parte del equipo",
+    icon: UserMinus,
+    color: "bg-red-500/10 text-red-700 dark:text-red-300",
+  },
+  {
+    id: "USER_UPDATE",
+    label: "Cambio de datos de cuenta",
+    description: "Se modificó el nombre o el email de una cuenta",
+    icon: UserPen,
+    color: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+  },
+  {
+    id: "USER_DEACTIVATE",
+    label: "Desactivación de cuenta",
+    description: "Se desactivó una cuenta y se cerraron sus sesiones",
+    icon: UserX,
+    color: "bg-slate-500/10 text-slate-700 dark:text-slate-300",
+  },
+  {
+    id: "USER_REACTIVATE",
+    label: "Reactivación de cuenta",
+    description: "Se volvió a activar una cuenta desactivada",
+    icon: UserCheck,
+    color: "bg-teal-500/10 text-teal-700 dark:text-teal-300",
+  },
+  {
+    id: "PASSWORD_CHANGE",
+    label: "Cambio de contraseña",
+    description: "No disponible en la consulta por negocio",
+    icon: KeyRound,
+    color: "bg-slate-500/10 text-slate-700 dark:text-slate-300",
+  },
+  {
+    id: "POINT_PROGRAM_UPDATE",
+    label: "Cambio de programa",
+    description: "Se modificó el nombre, el estado o el vencimiento de un programa de puntos",
+    icon: Settings2,
+    color: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+  },
+  {
+    id: "PROGRAM_STOREFRONTS_UPDATE",
+    label: "Sucursales del programa",
+    description: "Se sumaron o quitaron sucursales de un programa de puntos",
+    icon: Waypoints,
+    color: "bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300",
+  },
+  {
+    id: "ORGANIZATION_DEACTIVATE",
+    label: "Baja del negocio",
+    description: "Se dio de baja el negocio y su personal perdió el acceso",
+    icon: Building2,
+    color: "bg-red-500/10 text-red-700 dark:text-red-300",
   },
 ];
 /** `null` represents «Todos los tipos» (no operation filter). */
@@ -354,7 +450,7 @@ function AuditHelp() {
         <h3 className="font-semibold text-foreground">Alcance de la auditoría</h3>
         <p>
           Esta página es de solo lectura y muestra registros disponibles de tu negocio, no un historial completo de todas las acciones. «Creación
-          de cuenta» existe en el sistema, pero no se incluye en esta consulta por negocio.
+          de cuenta» y «Cambio de contraseña» existen en el sistema, pero no se incluyen en esta consulta por negocio.
         </p>
         <p>
           Los nombres corresponden a los datos actuales, no necesariamente a los del momento de la operación. Si un nombre ya no está disponible,

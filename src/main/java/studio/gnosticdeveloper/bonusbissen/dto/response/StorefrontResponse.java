@@ -1,6 +1,9 @@
 package studio.gnosticdeveloper.bonusbissen.dto.response;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
+import studio.gnosticdeveloper.bonusbissen.entity.OpeningPeriod;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 
 public record StorefrontResponse(
@@ -12,7 +15,7 @@ public record StorefrontResponse(
     String province,
     String category,
     String color,
-    String hours,
+    List<OpeningPeriodResponse> hours,
     String phone,
     String iconUrl,
     String description,
@@ -28,7 +31,10 @@ public record StorefrontResponse(
             s.getProvince(),
             s.getCategory(),
             s.getColor(),
-            s.getHours(),
+            s.getHours().stream()
+                .sorted(Comparator.comparingInt(OpeningPeriod::getDayOfWeek).thenComparing(OpeningPeriod::getOpensAt))
+                .map(OpeningPeriodResponse::from)
+                .toList(),
             s.getPhone(),
             s.getIconPath(),
             s.getDescription(),

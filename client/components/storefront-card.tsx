@@ -1,13 +1,14 @@
 "use client";
 
-import { MapPin, Globe, Pencil, Trash2 } from "lucide-react";
+import { Clock, MapPin, Globe, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Storefront } from "@/lib/types/storefront";
 import { deactivateStorefront } from "@/app/d/[slug]/(admin-only)/mi-negocio/actions";
 import { useModal } from "./modal";
 import { ActionsMenu } from "./actions-menu";
+import { summarizeWeek } from "@/lib/helpers/opening-hours";
 
-export function StorefrontCard({ storefront, onEdit }: { storefront: Storefront; onEdit: () => void }) {
+export function StorefrontCard({ storefront, onEdit, onEditHours }: { storefront: Storefront; onEdit: () => void; onEditHours: () => void }) {
   const { open, close, runWithStatus } = useModal();
 
   // runWithStatus swaps the confirmation for a loading view, so the button
@@ -36,6 +37,8 @@ export function StorefrontCard({ storefront, onEdit }: { storefront: Storefront;
     );
   };
 
+  const schedule = summarizeWeek(storefront.hours).join(" · ");
+
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background px-4 py-3.5">
       <div className="flex items-center gap-3 min-w-0">
@@ -48,26 +51,22 @@ export function StorefrontCard({ storefront, onEdit }: { storefront: Storefront;
             {storefront.category ?? (storefront.online ? "Online" : "Local físico")}
             {!storefront.active && " · Inactiva"}
           </p>
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-foreground/80" title={schedule || undefined}>
+            <Clock className="size-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{schedule || "Sin horarios cargados"}</span>
+          </p>
         </div>
       </div>
-      {/* On phones the labelled buttons would squeeze the name; they move into a menu. */}
-      <ActionsMenu
-        label={`Acciones de ${storefront.name}`}
-        className="shrink-0 sm:hidden"
-        items={[
-          { label: "Editar", icon: <Pencil />, onSelect: onEdit },
-          ...(storefront.active ? [{ label: "Desactivar", icon: <Trash2 />, onSelect: handleDeactivate, destructive: true }] : []),
-        ]}
-      />
-      <div className="hidden shrink-0 items-center gap-1 sm:flex">
-        <Button type="button" variant="ghost" onClick={onEdit} aria-haspopup="dialog" aria-label={`Editar ${storefront.name}`}>
-          <Pencil className="size-4" /> Editar
-        </Button>
-        {storefront.active ? (
-          <Button type="button" variant="ghost" onClick={handleDeactivate} aria-haspopup="dialog" aria-label={`Desactivar ${storefront.name}`}>
-            <Trash2 className="size-4" /> Desactivar
-          </Button>
-        ) : null}
+      {/* A menu, not labelled buttons, so the name and schedule keep the row's width. The "Horarios" tip anchors here, on the first card. */}
+      <div className="shrink-0" data-guide="storefront-hours">
+        <ActionsMenu
+          label={`Acciones de ${storefront.name}`}
+          items={[
+            { label: "Editar", icon: <Pencil />, onSelect: onEdit },
+            { label: "Horarios", icon: <Clock />, onSelect: onEditHours },
+            ...(storefront.active ? [{ label: "Desactivar", icon: <Trash2 />, onSelect: handleDeactivate, destructive: true }] : []),
+          ]}
+        />
       </div>
     </div>
   );
