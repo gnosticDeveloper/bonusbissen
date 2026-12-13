@@ -6,4 +6,4 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** A storefront's whole weekly schedule, replacing the current one. An empty list means no schedule. */
-public record OpeningHoursRequest(@NotNull @Valid @Size(max = 28) List<OpeningPeriodRequest> hours) {}
+public record OpeningHoursRequest(@NotNull @Size(max = 28) List<@NotNull @Valid OpeningPeriodRequest> hours) {}

@@ -11,9 +11,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import studio.gnosticdeveloper.bonusbissen.dto.request.MenuAvailabilityRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuCategoryRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuItemRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.MenuOrderRequest;
@@ -185,8 +185,9 @@ public class MenuService {
 
     @Transactional
     public MenuResponse.Item updateItem(UUID id, MenuItemRequest request, UUID organizationId) {
+        // Locked: a double-clicked Save must not make two edits both create the same new group or option.
         MenuItem item = itemRepository
-            .findByIdAndCategorySectionStorefrontOrganizationId(id, organizationId)
+            .findByIdAndOrganizationIdForUpdate(id, organizationId)
             .orElseThrow(() -> notFound("el plato", id));
         if (request.optionGroups() != null) {
             validateGroups(request.optionGroups());
@@ -203,8 +204,7 @@ public class MenuService {
         }
         MenuItem saved = itemRepository.save(item);
         if (request.optionGroups() != null) {
-            groupRepository.deleteOfItem(id);
-            saveGroups(saved, request.optionGroups());
+            syncGroups(saved, request.optionGroups());
         }
         return itemResponse(saved);
     }
@@ -373,6 +373,110 @@ public class MenuService {
                 );
             }
         }
+    }
+
+    /**
+     * Brings an item's groups and options in line with the request without recreating the ones that
+     * stay: ids are what carts and orders refer to, so an edit must not change them. Explicit ids are
+     * claimed first, then the remaining requests are matched to unclaimed rows by name.
+     */
+    private void syncGroups(MenuItem item, List<MenuOptionGroupRequest> requested) {
+        List<MenuOptionGroup> existing = groupRepository.findOfItem(item.getId());
+        Map<UUID, List<MenuOption>> optionsByGroup = optionRepository.findOfItem(item.getId()).stream().collect(Collectors.groupingBy(o -> o.getGroup().getId()));
+        Map<MenuOptionGroupRequest, MenuOptionGroup> matched = match(requested, existing, MenuOptionGroupRequest::id, MenuOptionGroup::getId, MenuOptionGroupRequest::name, MenuOptionGroup::getName, "el grupo de opciones");
+
+        Set<UUID> kept = new HashSet<>();
+        for (int g = 0; g < requested.size(); g++) {
+            MenuOptionGroupRequest groupRequest = requested.get(g);
+            MenuOptionGroup group = matched.get(groupRequest);
+            if (group == null) {
+                group = new MenuOptionGroup();
+                group.setItem(item);
+            }
+            group.setName(groupRequest.name().trim());
+            group.setMinSelect(groupRequest.minSelect());
+            group.setMaxSelect(groupRequest.maxSelect());
+            group.setPosition(g);
+            group = groupRepository.save(group);
+            kept.add(group.getId());
+            syncOptions(group, groupRequest.options(), optionsByGroup.getOrDefault(group.getId(), List.of()));
+        }
+        for (MenuOptionGroup group : existing) {
+            if (!kept.contains(group.getId())) {
+                optionRepository.deleteAll(optionsByGroup.getOrDefault(group.getId(), List.of()));
+                groupRepository.delete(group);
+            }
+        }
+    }
+
+    private void syncOptions(MenuOptionGroup group, List<MenuOptionRequest> requested, List<MenuOption> existing) {
+        Map<MenuOptionRequest, MenuOption> matched = match(requested, existing, MenuOptionRequest::id, MenuOption::getId, MenuOptionRequest::name, MenuOption::getName, "la opción");
+        Set<UUID> kept = new HashSet<>();
+        for (int o = 0; o < requested.size(); o++) {
+            MenuOptionRequest optionRequest = requested.get(o);
+            MenuOption option = matched.get(optionRequest);
+            if (option == null) {
+                option = new MenuOption();
+                option.setGroup(group);
+            }
+            option.setName(optionRequest.name().trim());
+            option.setPriceDelta(optionRequest.priceDelta() != null ? optionRequest.priceDelta() : BigDecimal.ZERO);
+            // An edit that does not mention availability leaves a sold-out option sold out.
+            if (optionRequest.available() != null) {
+                option.setAvailable(optionRequest.available());
+            }
+            option.setPosition(o);
+            kept.add(optionRepository.save(option).getId());
+        }
+        optionRepository.deleteAll(existing.stream().filter(option -> !kept.contains(option.getId())).toList());
+    }
+
+    /**
+     * Pairs each request with an existing row. A request carrying an id must name a row of this parent
+     * (and each row can be named once); the rest take the first unclaimed row with the same name,
+     * ignoring case and surrounding spaces. Requests are compared by identity, since two equal
+     * requests are still two entries.
+     */
+    private static <R, E> Map<R, E> match(
+        List<R> requests,
+        List<E> existing,
+        Function<R, UUID> requestId,
+        Function<E, UUID> rowId,
+        Function<R, String> requestName,
+        Function<E, String> rowName,
+        String what
+    ) {
+        Map<R, E> result = new IdentityHashMap<>();
+        Map<UUID, E> byId = existing.stream().collect(Collectors.toMap(rowId, Function.identity()));
+        Set<UUID> claimed = new HashSet<>();
+        for (R request : requests) {
+            UUID id = requestId.apply(request);
+            if (id == null) {
+                continue;
+            }
+            E row = byId.get(id);
+            if (row == null || !claimed.add(id)) {
+                throw new BadRequestException(
+                    "Unknown or repeated id " + id + " for " + what + ".",
+                    "No pudimos identificar " + what + " que querés editar. Actualizá el menú y probá de nuevo."
+                );
+            }
+            result.put(request, row);
+        }
+        for (R request : requests) {
+            if (requestId.apply(request) != null) {
+                continue;
+            }
+            String name = requestName.apply(request).trim();
+            for (E row : existing) {
+                if (!claimed.contains(rowId.apply(row)) && rowName.apply(row).trim().equalsIgnoreCase(name)) {
+                    claimed.add(rowId.apply(row));
+                    result.put(request, row);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
     private void saveGroups(MenuItem item, List<MenuOptionGroupRequest> groups) {

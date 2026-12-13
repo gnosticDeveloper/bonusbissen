@@ -2,12 +2,15 @@ package studio.gnosticdeveloper.bonusbissen.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import studio.gnosticdeveloper.bonusbissen.dto.request.HourExceptionRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningHoursRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningPeriodRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontCreateRequest;
@@ -26,7 +29,7 @@ class StorefrontHoursIntegrationTest extends AbstractIntegrationTest {
         return restTemplate.exchange(
             baseUrl() + "/storefronts",
             HttpMethod.POST,
-            authed(token, new StorefrontCreateRequest("Con horarios", true, null, null, null, null, null, hours, null, null, null)),
+            authed(token, new StorefrontCreateRequest("Con horarios", false, "Av. Test 123", "CABA", "Ciudad Autónoma de Buenos Aires", null, null, hours, null, null, null)),
             type
         );
     }
@@ -48,7 +51,7 @@ class StorefrontHoursIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<StorefrontResponse> updated = restTemplate.exchange(
             baseUrl() + "/storefronts/" + created.getBody().id(),
             HttpMethod.PATCH,
-            authed(token, new StorefrontUpdateRequest("Con horarios", true, null, null, null, null, null, List.of(period(2, "08:00", "12:00")), null, null, null, null)),
+            authed(token, new StorefrontUpdateRequest("Con horarios", false, "Av. Test 123", "CABA", "Ciudad Autónoma de Buenos Aires", null, null, List.of(period(2, "08:00", "12:00")), null, null, null, null)),
             StorefrontResponse.class
         );
         assertThat(updated.getBody().hours()).containsExactly(new OpeningPeriodResponse(2, LocalTime.of(8, 0), LocalTime.of(12, 0)));
@@ -68,7 +71,7 @@ class StorefrontHoursIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<StorefrontResponse> updated = restTemplate.exchange(
             baseUrl() + "/storefronts/" + id,
             HttpMethod.PATCH,
-            authed(token, new StorefrontUpdateRequest("Renombrada", true, null, null, null, null, null, null, null, null, null, null)),
+            authed(token, new StorefrontUpdateRequest("Renombrada", false, "Av. Test 123", "CABA", "Ciudad Autónoma de Buenos Aires", null, null, null, null, null, null, null)),
             StorefrontResponse.class
         );
         assertThat(updated.getBody().name()).isEqualTo("Renombrada");
@@ -85,6 +88,43 @@ class StorefrontHoursIntegrationTest extends AbstractIntegrationTest {
         assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(cashier, new OpeningHoursRequest(List.of())), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         // An empty list clears the schedule.
         assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of())), StorefrontResponse.class).getBody().hours()).isEmpty();
+    }
+
+    @Test
+    void onlineStorefrontsHaveNoHoursAndSwitchingToOnlineClearsThem() {
+        createEmployee("hrs4-admin", TEST_USER_PASSWORD, StaffRole.ADMIN);
+        String token = loginEmployee("hrs4-admin", TEST_USER_PASSWORD);
+
+        // Created online with hours: rejected. Without hours: fine.
+        ResponseEntity<String> withHours = restTemplate.exchange(
+            baseUrl() + "/storefronts", HttpMethod.POST,
+            authed(token, new StorefrontCreateRequest("Tienda online", true, null, null, null, null, null, List.of(period(1, "09:00", "13:00")), null, null, null)), String.class
+        );
+        assertThat(withHours.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        UUID online = restTemplate.exchange(
+            baseUrl() + "/storefronts", HttpMethod.POST,
+            authed(token, new StorefrontCreateRequest("Tienda online", true, null, null, null, null, null, null, null, null, null)), StorefrontResponse.class
+        ).getBody().id();
+        String hoursUrl = baseUrl() + "/storefronts/" + online + "/hours";
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of(period(1, "09:00", "13:00")))), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(restTemplate.exchange(hoursUrl, HttpMethod.PUT, authed(token, new OpeningHoursRequest(List.of())), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(restTemplate.exchange(
+            baseUrl() + "/storefronts/" + online + "/hour-exceptions/" + LocalDate.now().plusDays(5), HttpMethod.PUT,
+            authed(token, new HourExceptionRequest(true, null)), String.class
+        ).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // A physical storefront with hours that becomes online loses them, even if the update says nothing about hours.
+        String physical = create(token, List.of(period(1, "09:00", "13:00")), StorefrontResponse.class).getBody().id().toString();
+        ResponseEntity<StorefrontResponse> switched = restTemplate.exchange(
+            baseUrl() + "/storefronts/" + physical, HttpMethod.PATCH,
+            authed(token, new StorefrontUpdateRequest("Ahora online", true, null, null, null, null, null, null, null, null, null, null)), StorefrontResponse.class
+        );
+        assertThat(switched.getBody().online()).isTrue();
+        assertThat(switched.getBody().hours()).isEmpty();
+        assertThat(restTemplate.exchange(
+            baseUrl() + "/storefronts/" + physical, HttpMethod.PATCH,
+            authed(token, new StorefrontUpdateRequest("Ahora online", true, null, null, null, null, null, List.of(period(2, "08:00", "12:00")), null, null, null, null)), String.class
+        ).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test

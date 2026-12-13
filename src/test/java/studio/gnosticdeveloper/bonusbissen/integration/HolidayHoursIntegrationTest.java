@@ -2,9 +2,9 @@ package studio.gnosticdeveloper.bonusbissen.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -22,16 +22,19 @@ import studio.gnosticdeveloper.bonusbissen.dto.request.HourExceptionRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.OpeningPeriodRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.StorefrontCreateRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.TimeRangeRequest;
+import studio.gnosticdeveloper.bonusbissen.dto.response.OpenStatusResponse;
+import studio.gnosticdeveloper.bonusbissen.dto.response.OpenStatusResponse.DayKind;
 import studio.gnosticdeveloper.bonusbissen.dto.response.StorefrontResponse;
+import studio.gnosticdeveloper.bonusbissen.dto.response.TimeRangeResponse;
 import studio.gnosticdeveloper.bonusbissen.entity.Holiday;
 import studio.gnosticdeveloper.bonusbissen.entity.HolidayType;
-import studio.gnosticdeveloper.bonusbissen.entity.OpeningPeriod;
 import studio.gnosticdeveloper.bonusbissen.entity.StaffRole;
+import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 import studio.gnosticdeveloper.bonusbissen.repository.HolidayRepository;
 import studio.gnosticdeveloper.bonusbissen.service.HolidayClient;
 import studio.gnosticdeveloper.bonusbissen.service.HolidayClient.RemoteHoliday;
 import studio.gnosticdeveloper.bonusbissen.service.HolidaySyncService;
-import studio.gnosticdeveloper.bonusbissen.service.StorefrontHoursService;
+import studio.gnosticdeveloper.bonusbissen.service.OpenStatusService;
 
 class HolidayHoursIntegrationTest extends AbstractIntegrationTest {
 
@@ -45,14 +48,13 @@ class HolidayHoursIntegrationTest extends AbstractIntegrationTest {
     private HolidayRepository holidayRepository;
 
     @Autowired
-    private StorefrontHoursService storefrontHoursService;
+    private OpenStatusService openStatusService;
+
+    @Autowired
+    private Clock clock;
 
     private static TimeRangeRequest range(String opens, String closes) {
         return new TimeRangeRequest(LocalTime.parse(opens), LocalTime.parse(closes));
-    }
-
-    private static List<OpeningPeriod> hours(String opens, String closes, LocalDate date) {
-        return List.of(new OpeningPeriod(date.getDayOfWeek().getValue(), LocalTime.parse(opens), LocalTime.parse(closes)));
     }
 
     @Test
@@ -105,39 +107,50 @@ class HolidayHoursIntegrationTest extends AbstractIntegrationTest {
         UUID storefrontId = restTemplate.exchange(
             baseUrl() + "/storefronts",
             HttpMethod.POST,
-            authed(admin, new StorefrontCreateRequest("Feriados", true, null, null, null, null, null, everyDay, null, null, null)),
+            authed(admin, new StorefrontCreateRequest("Feriados", false, "Av. Test 123", "CABA", "Ciudad Autónoma de Buenos Aires", null, null, everyDay, null, null, null)),
             StorefrontResponse.class
         ).getBody().id();
 
-        LocalDate ordinary = LocalDate.now().plusDays(30);
-        LocalDate holiday = LocalDate.now().plusDays(31);
-        holidayRepository.save(new Holiday(holiday, "Feriado de prueba", HolidayType.FIXED, OffsetDateTime.now()));
-        String url = baseUrl() + "/storefronts/" + storefrontId + "/hour-exceptions/" + holiday;
+        // Today is the holiday, so the real rule runs end to end through the status that customers see.
+        LocalDate today = LocalDate.now(clock);
+        holidayRepository.save(new Holiday(today, "Feriado de prueba", HolidayType.FIXED, OffsetDateTime.now()));
+        String url = baseUrl() + "/storefronts/" + storefrontId + "/hour-exceptions/" + today;
+        try {
+            // Default: closed on a holiday.
+            assertThat(todayOf(storefrontId).kind()).isEqualTo(DayKind.HOLIDAY_CLOSED);
+            assertThat(todayOf(storefrontId).hours()).isEmpty();
+            assertThat(todayOf(storefrontId).holidayName()).isEqualTo("Feriado de prueba");
 
-        // Default: weekly hours on an ordinary day, closed on a holiday.
-        assertThat(storefrontHoursService.hoursOn(storefrontId, ordinary)).hasSize(1);
-        assertThat(storefrontHoursService.hoursOn(storefrontId, holiday)).isEmpty();
+            // Keep open on the holiday: no hours means the regular weekly hours.
+            assertThat(restTemplate.exchange(url, HttpMethod.PUT, authed(admin, new HourExceptionRequest(false, null)), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(todayOf(storefrontId).kind()).isEqualTo(DayKind.HOLIDAY_OPEN);
+            assertThat(todayOf(storefrontId).hours()).containsExactly(new TimeRangeResponse(LocalTime.of(9, 0), LocalTime.of(18, 0)));
 
-        // Keep open on the holiday: no hours means the regular weekly hours.
-        assertThat(restTemplate.exchange(url, HttpMethod.PUT, authed(admin, new HourExceptionRequest(false, null)), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(storefrontHoursService.hoursOn(storefrontId, holiday))
-            .usingRecursiveFieldByFieldElementComparator().containsExactlyElementsOf(hours("09:00", "18:00", holiday));
+            // Open with special hours, replacing the earlier override.
+            restTemplate.exchange(url, HttpMethod.PUT, authed(admin, new HourExceptionRequest(false, List.of(range("10:00", "14:00")))), String.class);
+            assertThat(todayOf(storefrontId).kind()).isEqualTo(DayKind.SPECIAL);
+            assertThat(todayOf(storefrontId).hours()).containsExactly(new TimeRangeResponse(LocalTime.of(10, 0), LocalTime.of(14, 0)));
 
-        // Open with special hours, replacing the earlier override.
-        restTemplate.exchange(url, HttpMethod.PUT, authed(admin, new HourExceptionRequest(false, List.of(range("10:00", "14:00")))), String.class);
-        assertThat(storefrontHoursService.hoursOn(storefrontId, holiday))
-            .usingRecursiveFieldByFieldElementComparator().containsExactlyElementsOf(hours("10:00", "14:00", holiday));
+            ResponseEntity<String> listed = restTemplate.exchange(baseUrl() + "/storefronts/" + storefrontId + "/hour-exceptions", HttpMethod.GET, authed(admin), String.class);
+            assertThat(listed.getBody()).contains(today.toString()).contains("\"10:00\"");
 
-        // A closure on an ordinary day.
-        restTemplate.exchange(baseUrl() + "/storefronts/" + storefrontId + "/hour-exceptions/" + ordinary, HttpMethod.PUT, authed(admin, new HourExceptionRequest(true, null)), String.class);
-        assertThat(storefrontHoursService.hoursOn(storefrontId, ordinary)).isEmpty();
+            // A closure by the storefront's own choice.
+            restTemplate.exchange(url, HttpMethod.PUT, authed(admin, new HourExceptionRequest(true, null)), String.class);
+            assertThat(todayOf(storefrontId).kind()).isEqualTo(DayKind.CLOSED);
+            assertThat(todayOf(storefrontId).hours()).isEmpty();
 
-        ResponseEntity<String> listed = restTemplate.exchange(baseUrl() + "/storefronts/" + storefrontId + "/hour-exceptions", HttpMethod.GET, authed(admin), String.class);
-        assertThat(listed.getBody()).contains(ordinary.toString()).contains(holiday.toString()).contains("\"10:00\"");
+            // Removing the override restores the default.
+            restTemplate.exchange(url, HttpMethod.DELETE, authed(admin), Void.class);
+            assertThat(todayOf(storefrontId).kind()).isEqualTo(DayKind.HOLIDAY_CLOSED);
+        } finally {
+            // The holiday table is shared with every other test: leave no holiday on today's date behind.
+            holidayRepository.deleteById(today);
+        }
+    }
 
-        // Removing the override restores the default.
-        restTemplate.exchange(url, HttpMethod.DELETE, authed(admin), Void.class);
-        assertThat(storefrontHoursService.hoursOn(storefrontId, holiday)).isEmpty();
+    private OpenStatusResponse.Today todayOf(UUID storefrontId) {
+        Storefront storefront = storefrontRepository.findById(storefrontId).orElseThrow();
+        return openStatusService.statusOf(List.of(storefront)).get(storefrontId).today();
     }
 
     @Test

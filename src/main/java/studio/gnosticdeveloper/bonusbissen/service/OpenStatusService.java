@@ -27,9 +27,8 @@ import studio.gnosticdeveloper.bonusbissen.repository.HolidayRepository;
 import studio.gnosticdeveloper.bonusbissen.repository.StorefrontHourExceptionRepository;
 
 /**
- * "Open now" for customer-facing storefront cards. Applies the same rule as
- * {@link StorefrontHoursService#hoursOn}: a storefront override wins, otherwise a holiday means
- * closed, otherwise the weekly hours. Works on a whole page of storefronts with two queries.
+ * "Open now" for customer-facing storefront cards. A storefront override wins, otherwise a holiday
+ * means closed, otherwise the weekly hours. Works on a whole page of storefronts with two queries.
  */
 @Service
 public class OpenStatusService {
@@ -106,8 +105,9 @@ public class OpenStatusService {
 
         for (Interval interval : merged) {
             if (!interval.start.isAfter(now) && interval.end.isAfter(now)) {
-                // Still open on the last day looked at: it does not close within the week.
-                OffsetDateTime closesAt = interval.end.isAfter(to.atStartOfDay()) ? null : offset(interval.end);
+                // Only intervals starting up to the end of day `to` are loaded, so an opening that runs to
+                // the end of that day may continue into one that was not: its closing time is unknown.
+                OffsetDateTime closesAt = interval.end.isBefore(to.plusDays(1).atStartOfDay()) ? offset(interval.end) : null;
                 return new OpenStatusResponse(State.OPEN, closesAt, null, today);
             }
         }
@@ -119,7 +119,7 @@ public class OpenStatusService {
         return new OpenStatusResponse(State.CLOSED, null, nextOpensAt, today);
     }
 
-    /** The intervals starting on {@code date}, by the same rule as {@link StorefrontHoursService#hoursOn}. */
+    /** The intervals starting on {@code date}. */
     private static List<LocalTime[]> rangesOn(LocalDate date, List<OpeningPeriod> weekly, StorefrontHourException override, boolean holiday) {
         if (override != null) {
             if (override.isClosed()) {

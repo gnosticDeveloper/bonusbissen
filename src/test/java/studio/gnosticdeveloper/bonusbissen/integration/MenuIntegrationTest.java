@@ -188,6 +188,65 @@ class MenuIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void editingAnItemKeepsTheIdsOfTheGroupsAndOptionsItStillHas() {
+        createEmployee("menu-ids-admin", TEST_USER_PASSWORD, StaffRole.ADMIN);
+        String admin = loginEmployee("menu-ids-admin", TEST_USER_PASSWORD);
+        Storefront storefront = newStorefront(defaultOrganization(), "Menu Ids");
+        MenuResponse.Category category = addCategory(admin, addSection(admin, storefront, "S").id(), "C");
+        MenuOptionGroupRequest extras = new MenuOptionGroupRequest(
+            "Extras", 0, 2, List.of(new MenuOptionRequest("Queso", new BigDecimal("200"), null), new MenuOptionRequest("Panceta", new BigDecimal("300"), false))
+        );
+        MenuResponse.Item item = addItem(admin, category.id(), dish("Hamburguesa", "5000", List.of(sizeGroup(), extras)));
+        String url = "/menu/items/" + item.id();
+        MenuResponse.OptionGroup size = group(item, "Tamaño");
+        MenuResponse.OptionGroup extrasBefore = group(item, "Extras");
+
+        // The dashboard sends no ids: same names, a new price, a new option, groups swapped.
+        MenuOptionGroupRequest sizeAgain = new MenuOptionGroupRequest(
+            "tamaño", 1, 1, List.of(new MenuOptionRequest("Chica", BigDecimal.ZERO, null), new MenuOptionRequest("Grande", new BigDecimal("700"), null), new MenuOptionRequest("Familiar", new BigDecimal("1500"), null))
+        );
+        MenuOptionGroupRequest extrasAgain = new MenuOptionGroupRequest(
+            "Extras", 0, 2, List.of(new MenuOptionRequest("Queso", new BigDecimal("250"), null), new MenuOptionRequest("Panceta", new BigDecimal("300"), null))
+        );
+        MenuResponse.Item edited = send(admin, HttpMethod.PUT, url, dish("Hamburguesa", "5500", List.of(extrasAgain, sizeAgain)), MenuResponse.Item.class).getBody();
+
+        assertThat(edited.optionGroups()).extracting(MenuResponse.OptionGroup::id).containsExactly(extrasBefore.id(), size.id());
+        MenuResponse.OptionGroup sizeEdited = group(edited, "Tamaño");
+        assertThat(sizeEdited.options()).extracting(MenuResponse.Option::name).containsExactly("Chica", "Grande", "Familiar");
+        assertThat(sizeEdited.options().subList(0, 2)).extracting(MenuResponse.Option::id).containsExactlyElementsOf(size.options().stream().map(MenuResponse.Option::id).toList());
+        assertThat(sizeEdited.options().get(1).priceDelta()).isEqualByComparingTo("700");
+        assertThat(size.options()).extracting(MenuResponse.Option::id).doesNotContain(sizeEdited.options().get(2).id());
+        // "Panceta" was sold out and the edit did not mention availability, so it stays sold out.
+        assertThat(group(edited, "Extras").options().get(1).available()).isFalse();
+        assertThat(group(edited, "Extras").options().get(1).id()).isEqualTo(extrasBefore.options().get(1).id());
+
+        // An explicit id survives a rename; dropping a group and an option removes only those.
+        MenuOptionGroupRequest renamed = new MenuOptionGroupRequest(
+            size.id(), "Porción", 1, 1, List.of(new MenuOptionRequest(size.options().get(1).id(), "Enorme", new BigDecimal("700"), null))
+        );
+        MenuResponse.Item trimmed = send(admin, HttpMethod.PUT, url, dish("Hamburguesa", "5500", List.of(renamed)), MenuResponse.Item.class).getBody();
+        assertThat(trimmed.optionGroups()).hasSize(1);
+        assertThat(trimmed.optionGroups().get(0).id()).isEqualTo(size.id());
+        assertThat(trimmed.optionGroups().get(0).name()).isEqualTo("Porción");
+        assertThat(trimmed.optionGroups().get(0).options()).extracting(MenuResponse.Option::id).containsExactly(size.options().get(1).id());
+
+        // Ids that do not belong to this item, or repeat, are rejected and change nothing.
+        MenuResponse.Item other = addItem(admin, category.id(), dish("Otra", "1", List.of(sizeGroup())));
+        MenuOptionGroupRequest foreign = new MenuOptionGroupRequest(other.optionGroups().get(0).id(), "Porción", 1, 1, List.of(new MenuOptionRequest("Enorme", null, null)));
+        assertThat(send(admin, HttpMethod.PUT, url, dish("Hamburguesa", "5500", List.of(foreign)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        MenuOptionGroupRequest twice = new MenuOptionGroupRequest(size.id(), "Porción", 1, 1, List.of(new MenuOptionRequest("Enorme", null, null)));
+        assertThat(send(admin, HttpMethod.PUT, url, dish("Hamburguesa", "5500", List.of(twice, twice)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        MenuOptionGroupRequest badOption = new MenuOptionGroupRequest(size.id(), "Porción", 1, 1, List.of(new MenuOptionRequest(other.optionGroups().get(0).options().get(0).id(), "Enorme", null, null)));
+        assertThat(send(admin, HttpMethod.PUT, url, dish("Hamburguesa", "5500", List.of(badOption)), String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        MenuResponse.Item unchanged = adminMenu(admin, storefront).sections().get(0).categories().get(0).items().stream().filter(i -> i.id().equals(item.id())).findFirst().orElseThrow();
+        assertThat(unchanged.optionGroups().get(0).options()).extracting(MenuResponse.Option::id).containsExactly(size.options().get(1).id());
+    }
+
+    private static MenuResponse.OptionGroup group(MenuResponse.Item item, String name) {
+        return item.optionGroups().stream().filter(group -> group.name().equalsIgnoreCase(name)).findFirst().orElseThrow();
+    }
+
+    @Test
     void deletingASectionTakesItsWholeTreeWithIt() {
         createEmployee("menu-del-admin", TEST_USER_PASSWORD, StaffRole.ADMIN);
         String admin = loginEmployee("menu-del-admin", TEST_USER_PASSWORD);

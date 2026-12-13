@@ -95,8 +95,9 @@ public class StorefrontService {
         storefront.setOnline(request.online());
         storefront.setCategory(blankToNull(request.category()));
         storefront.setColor(blankToNull(request.color()));
-        // Left out, the schedule is kept: the dashboard edits it on its own (replaceHours).
-        if (request.hours() != null) {
+        // Left out, the schedule is kept: the dashboard edits it on its own (replaceHours). An online
+        // storefront has none, so switching to online clears it.
+        if (request.online() || request.hours() != null) {
             applyHours(storefront, request.hours());
         }
         storefront.setPhone(blankToNull(request.phone()));
@@ -144,9 +145,12 @@ public class StorefrontService {
         storefront.setProvince(resolved.province());
     }
 
-    /** Replaces the weekly schedule. Intervals may not overlap, counting ones that run past midnight into the next day. */
+    /** Replaces the weekly schedule; an online storefront can only have it empty. Intervals may not overlap, counting ones that run past midnight into the next day. */
     private void applyHours(Storefront storefront, List<OpeningPeriodRequest> requested) {
         List<OpeningPeriodRequest> periods = requested == null ? List.of() : requested;
+        if (storefront.isOnline() && !periods.isEmpty()) {
+            throw new BadRequestException("Online storefronts have no opening hours.", "Un local online no tiene horarios de atención.");
+        }
         List<int[]> spans = new ArrayList<>();
         for (OpeningPeriodRequest p : periods) {
             int opens = p.opensAt().getHour() * 60 + p.opensAt().getMinute();

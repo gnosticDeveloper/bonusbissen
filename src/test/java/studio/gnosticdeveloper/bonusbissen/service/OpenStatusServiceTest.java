@@ -135,6 +135,19 @@ class OpenStatusServiceTest {
     }
 
     @Test
+    void anOpeningThatEndsOnTheLastDayLookedAtStillReportsWhenItCloses() {
+        // Open around the clock all week, but next Monday (7 days after "now") only until 03:00.
+        Storefront storefront = storefront(IntStream.rangeClosed(1, 7).mapToObj(day -> period(day, "00:00", "00:00")).toArray(OpeningPeriod[]::new));
+        LocalDate nextMonday = MONDAY.plusDays(7);
+        when(exceptionRepository.findByStorefrontIdInAndDateBetween(any(), any(), any())).thenReturn(List.of(override(storefront, nextMonday, false, "00:00", "03:00")));
+
+        OpenStatusResponse status = statusAt(MONDAY.atTime(10, 0), storefront);
+
+        assertThat(status.state()).isEqualTo(State.OPEN);
+        assertThat(status.closesAt()).isEqualTo(at(nextMonday, "03:00"));
+    }
+
+    @Test
     void aHolidayClosesByDefault() {
         Storefront storefront = storefront(period(1, "09:00", "18:00"), period(2, "09:00", "18:00"));
         holidayOn(MONDAY);

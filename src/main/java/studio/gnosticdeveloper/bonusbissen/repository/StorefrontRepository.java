@@ -1,11 +1,13 @@
 package studio.gnosticdeveloper.bonusbissen.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,11 @@ public interface StorefrontRepository extends JpaRepository<Storefront, UUID> {
     List<Storefront> findByOrganizationIdOrderByCreatedAt(UUID organizationId);
 
     Optional<Storefront> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    /** Same lookup, holding the row until the transaction ends so writes that must not interleave run one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Storefront s where s.id = :id and s.organization.id = :organizationId")
+    Optional<Storefront> findByIdAndOrganizationIdForUpdate(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
 
     /** The point program a storefront runs: what the dashboard home ("Inicio") reports on. */
     interface ProgramScope {

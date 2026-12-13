@@ -10,8 +10,11 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * A dish and its option groups. On update the groups replace the existing ones wholesale ({@code null}
- * leaves them untouched, an empty list clears them), so option ids are not stable across edits.
+ * A dish and its option groups. On update the groups describe the dish's full list ({@code null} leaves them
+ * untouched, an empty list clears them), but existing groups and options are edited in place so their ids
+ * stay stable and saved carts keep working. A group or option is matched to an existing one by its
+ * {@code id} when sent, otherwise by name; anything unmatched is created, and existing ones not mentioned
+ * are removed.
  */
 public record MenuItemRequest(
     @NotBlank @Size(max = 160) String name,
@@ -19,5 +22,5 @@ public record MenuItemRequest(
     @NotNull @PositiveOrZero @DecimalMax("9999999999.99") BigDecimal price,
     Boolean available,
     @PositiveOrZero Integer position,
-    @Size(max = 20) List<@Valid MenuOptionGroupRequest> optionGroups
+    @Size(max = 20) List<@NotNull @Valid MenuOptionGroupRequest> optionGroups
 ) {}

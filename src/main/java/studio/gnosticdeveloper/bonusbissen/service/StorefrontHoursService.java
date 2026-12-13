@@ -5,25 +5,21 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import studio.gnosticdeveloper.bonusbissen.dto.request.HourExceptionRequest;
 import studio.gnosticdeveloper.bonusbissen.dto.request.TimeRangeRequest;
 import studio.gnosticdeveloper.bonusbissen.entity.ExceptionPeriod;
-import studio.gnosticdeveloper.bonusbissen.entity.OpeningPeriod;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 import studio.gnosticdeveloper.bonusbissen.entity.StorefrontHourException;
 import studio.gnosticdeveloper.bonusbissen.exception.BadRequestException;
 import studio.gnosticdeveloper.bonusbissen.exception.NotFoundException;
-import studio.gnosticdeveloper.bonusbissen.repository.HolidayRepository;
 import studio.gnosticdeveloper.bonusbissen.repository.StorefrontHourExceptionRepository;
 import studio.gnosticdeveloper.bonusbissen.repository.StorefrontRepository;
 
 /**
- * Per-date overrides of a storefront's weekly hours, and the rule that combines weekly hours,
- * holidays and overrides into what a storefront does on a given date.
+ * Per-date overrides of a storefront's weekly hours: reads, writes and validation.
  */
 @Service
 public class StorefrontHoursService {
@@ -33,18 +29,15 @@ public class StorefrontHoursService {
 
     private final StorefrontRepository storefrontRepository;
     private final StorefrontHourExceptionRepository exceptionRepository;
-    private final HolidayRepository holidayRepository;
     private final Clock clock;
 
     public StorefrontHoursService(
         StorefrontRepository storefrontRepository,
         StorefrontHourExceptionRepository exceptionRepository,
-        HolidayRepository holidayRepository,
         Clock clock
     ) {
         this.storefrontRepository = storefrontRepository;
         this.exceptionRepository = exceptionRepository;
-        this.holidayRepository = holidayRepository;
         this.clock = clock;
     }
 
@@ -56,7 +49,11 @@ public class StorefrontHoursService {
 
     @Transactional
     public StorefrontHourException put(UUID storefrontId, LocalDate date, HourExceptionRequest request, UUID organizationId) {
-        Storefront storefront = getOwned(storefrontId, organizationId);
+        // Locked: two writers racing to create the same date would otherwise collide on the unique (storefront, date).
+        Storefront storefront = getOwned(storefrontId, organizationId, true);
+        if (storefront.isOnline()) {
+            throw new BadRequestException("Online storefronts have no opening hours.", "Un local online no tiene horarios de atención.");
+        }
         LocalDate today = LocalDate.now(clock);
         if (date.isBefore(today) || date.isAfter(today.plusDays(MAX_DAYS_AHEAD))) {
             throw new BadRequestException("Exception date out of range: " + date + ".", "La fecha debe ser de hoy en adelante y dentro de los próximos dos años.");
@@ -84,38 +81,8 @@ public class StorefrontHoursService {
     /** Removes the override, so the date goes back to the default (closed on a holiday, weekly hours otherwise). */
     @Transactional
     public void delete(UUID storefrontId, LocalDate date, UUID organizationId) {
-        getOwned(storefrontId, organizationId);
+        getOwned(storefrontId, organizationId, true);
         exceptionRepository.findByStorefrontIdAndDate(storefrontId, date).ifPresent(exceptionRepository::delete);
-    }
-
-    /**
-     * The open intervals that start on {@code date}. A storefront override wins; otherwise a holiday
-     * (of any type) means closed; otherwise the weekly hours for that weekday. An interval that runs
-     * past midnight is listed on the day it starts. The weekday of the result is that of {@code date}.
-     */
-    @Transactional(readOnly = true)
-    public List<OpeningPeriod> hoursOn(UUID storefrontId, LocalDate date) {
-        int dayOfWeek = date.getDayOfWeek().getValue();
-        Optional<StorefrontHourException> override = exceptionRepository.findByStorefrontIdAndDate(storefrontId, date);
-        if (override.isPresent()) {
-            StorefrontHourException exception = override.get();
-            if (exception.isClosed()) {
-                return List.of();
-            }
-            if (!exception.getPeriods().isEmpty()) {
-                return exception.getPeriods().stream()
-                    .map(p -> new OpeningPeriod(dayOfWeek, p.getOpensAt(), p.getClosesAt()))
-                    .sorted(Comparator.comparing(OpeningPeriod::getOpensAt))
-                    .toList();
-            }
-        } else if (holidayRepository.existsById(date)) {
-            return List.of();
-        }
-        Storefront storefront = storefrontRepository.findById(storefrontId).orElseThrow(() -> new NotFoundException("Storefront " + storefrontId + " not found.", "No se pudo encontrar la sucursal seleccionada."));
-        return storefront.getHours().stream()
-            .filter(p -> p.getDayOfWeek() == dayOfWeek)
-            .sorted(Comparator.comparing(OpeningPeriod::getOpensAt))
-            .toList();
     }
 
     /** Intervals within one date may not overlap; the last one may run past midnight. */
@@ -136,8 +103,11 @@ public class StorefrontHoursService {
     }
 
     private Storefront getOwned(UUID id, UUID organizationId) {
-        return storefrontRepository
-            .findByIdAndOrganizationId(id, organizationId)
+        return getOwned(id, organizationId, false);
+    }
+
+    private Storefront getOwned(UUID id, UUID organizationId, boolean forUpdate) {
+        return (forUpdate ? storefrontRepository.findByIdAndOrganizationIdForUpdate(id, organizationId) : storefrontRepository.findByIdAndOrganizationId(id, organizationId))
             .orElseThrow(() -> new NotFoundException("No se pudo encontrar el local con ID " + id + ".", "No se pudo encontrar la sucursal seleccionada."));
     }
 }
