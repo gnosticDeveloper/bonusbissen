@@ -188,8 +188,9 @@ export interface ReconcileResult {
 /**
  * Re-reads every saved line against the public menu (which already leaves out sold-out items
  * and options). A line survives only if its item and every option still exist and its picks
- * still satisfy each group's rules; survivors take the current names and prices. Option ids
- * change whenever an admin edits the item, so such lines are dropped rather than guessed.
+ * still satisfy each group's rules; survivors take the current names and prices. Ids survive an
+ * admin's edit of the item, so a renamed or repriced option keeps its line; a removed or sold-out
+ * option drops it rather than being guessed.
  */
 export function reconcileCart(lines: CartLine[], menu: Menu): ReconcileResult {
   const items = new Map<string, MenuItem>();

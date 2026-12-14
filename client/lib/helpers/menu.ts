@@ -76,14 +76,15 @@ export function findCategory(menu: Menu, categoryId: string | null): CategoryLoc
 /* ---------- item form draft ---------- */
 
 let keySequence = 0;
-/** Stable React keys for rows that don't have (or will lose) a server id. */
+/** Stable React keys for rows, including new ones that don't have a server id yet. */
 function draftKey(): string {
   keySequence += 1;
   return `draft-${keySequence}`;
 }
 
-export type OptionDraft = { key: string; name: string; price: string; available: boolean };
-export type GroupDraft = { key: string; name: string; min: number; max: number; options: OptionDraft[] };
+/** `id`: the saved option or group the row edits, sent back so the backend keeps it (and the carts that hold it). */
+export type OptionDraft = { key: string; id?: string; name: string; price: string; available: boolean };
+export type GroupDraft = { key: string; id?: string; name: string; min: number; max: number; options: OptionDraft[] };
 export type ItemDraft = {
   name: string;
   categoryId: string;
@@ -104,11 +105,13 @@ export function emptyGroup(): GroupDraft {
 function groupToDraft(group: MenuOptionGroup): GroupDraft {
   return {
     key: draftKey(),
+    id: group.id,
     name: group.name,
     min: group.minSelect,
     max: group.maxSelect,
     options: group.options.map((option) => ({
       key: draftKey(),
+      id: option.id,
       name: option.name,
       price: option.priceDelta ? priceToInput(option.priceDelta) : "",
       // Kept so saving the item doesn't put back an option that was marked sold out.
@@ -211,10 +214,12 @@ export function draftToInput(draft: ItemDraft): MenuItemInput {
     price: parseMenuPrice(draft.price) ?? 0,
     available: draft.available,
     optionGroups: draft.groups.map((group) => ({
+      ...(group.id ? { id: group.id } : {}),
       name: group.name.trim(),
       minSelect: group.min,
       maxSelect: group.max,
       options: group.options.map((option) => ({
+        ...(option.id ? { id: option.id } : {}),
         name: option.name.trim(),
         priceDelta: parseMenuPrice(option.price) ?? 0,
         available: option.available,

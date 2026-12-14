@@ -70,15 +70,23 @@ export interface MenuCategoryRequest {
   position?: number;
 }
 
-/** `MenuOptionRequest`. A missing `priceDelta` is saved as 0; a missing `available` as `true`. */
+/**
+ * `MenuOptionRequest`. A missing `priceDelta` is saved as 0. A missing `available` is `true` for a new
+ * option and leaves an existing one as it was. `id` names the existing option to edit in place.
+ */
 export interface MenuOptionRequest {
+  id?: string;
   name: string;
   priceDelta?: number;
   available?: boolean;
 }
 
-/** `MenuOptionGroupRequest`. The backend checks `minSelect <= maxSelect <= options.length` and `maxSelect >= 1`. */
+/**
+ * `MenuOptionGroupRequest`. The backend checks `minSelect <= maxSelect <= options.length` and `maxSelect >= 1`.
+ * `id` names the existing group to edit in place.
+ */
 export interface MenuOptionGroupRequest {
+  id?: string;
   name: string;
   minSelect: number;
   maxSelect: number;
@@ -86,8 +94,10 @@ export interface MenuOptionGroupRequest {
 }
 
 /**
- * `MenuItemRequest`. On update, `optionGroups` replaces the existing groups wholesale (`undefined`
- * leaves them untouched, `[]` clears them), so option ids are not stable across edits.
+ * `MenuItemRequest`. On update, `optionGroups` is the item's full list of groups (`undefined` leaves
+ * them untouched, `[]` clears them). Existing groups and options are edited in place, so their ids
+ * stay stable and saved carts keep working: each is matched by its `id` when sent, otherwise by name
+ * (case-insensitive); unmatched entries are created and existing ones left out are removed.
  * There is no category field: an item can't move to another category.
  */
 export interface MenuItemRequest {

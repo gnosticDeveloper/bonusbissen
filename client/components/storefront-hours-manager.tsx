@@ -27,6 +27,25 @@ const TABS: { id: Tab; label: string; icon: typeof Clock }[] = [
  * special dates. Both panels stay mounted, so switching tabs keeps unsaved edits.
  */
 export function StorefrontHoursManager({ storefront, onDone }: { storefront: Storefront; onDone: () => void }) {
+  // The card hides "Horarios" for online storefronts; this covers a stale list, since the backend refuses them anyway.
+  if (storefront.online) return <OnlineNotice onDone={onDone} />;
+  return <HoursTabs storefront={storefront} onDone={onDone} />;
+}
+
+function OnlineNotice({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm leading-relaxed text-foreground/80">Una sucursal online no tiene horarios de atención: tus clientes pueden pedir en cualquier momento.</p>
+      <div className="flex justify-end">
+        <Button variant="ghost" onClick={onDone}>
+          Cerrar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function HoursTabs({ storefront, onDone }: { storefront: Storefront; onDone: () => void }) {
   const [tab, setTab] = useState<Tab>("week");
   // The dates panel loads its data the first time it's shown.
   const [datesOpened, setDatesOpened] = useState(false);

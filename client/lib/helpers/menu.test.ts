@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { draftToInput, emptyGroup, parseMenuPrice, selectionRule, validateItemDraft, type ItemDraft } from "./menu";
+import { draftToInput, emptyGroup, emptyOption, itemToDraft, parseMenuPrice, selectionRule, validateItemDraft, type ItemDraft } from "./menu";
+import type { MenuItem } from "@/lib/types/menu";
 
 describe("parseMenuPrice", () => {
   test("reads Argentine formats", () => {
@@ -57,5 +58,42 @@ describe("validateItemDraft", () => {
 
     const tooMany = { ...group, min: 0, max: 2 };
     expect(validateItemDraft({ ...base(), groups: [tooMany] }).errors.byGroup[group.key]?.rule).toBeDefined();
+  });
+});
+
+describe("draftToInput ids", () => {
+  const item: MenuItem = {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Hamburguesa",
+    description: null,
+    price: 9000,
+    available: true,
+    position: 0,
+    optionGroups: [
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        name: "Tamaño",
+        minSelect: 1,
+        maxSelect: 1,
+        position: 0,
+        options: [{ id: "33333333-3333-4333-8333-333333333333", name: "Doble", priceDelta: 2000, available: false, position: 0 }],
+      },
+    ],
+  };
+
+  test("an edit sends back the saved ids, so the backend keeps them (and carts holding them)", () => {
+    const draft = itemToDraft(item, "c1");
+    draft.groups[0].options[0].name = "Doble carne";
+    draft.groups[0].options.push({ ...emptyOption(), name: "Triple" });
+    const group = draftToInput(draft).optionGroups[0];
+    expect(group.id).toBe("22222222-2222-4222-8222-222222222222");
+    expect(group.options[0]).toEqual({ id: "33333333-3333-4333-8333-333333333333", name: "Doble carne", priceDelta: 2000, available: false });
+    expect("id" in group.options[1]).toBe(false);
+  });
+
+  test("new groups go without an id", () => {
+    const group = { ...emptyGroup(), name: "Extras" };
+    group.options[0] = { ...group.options[0], name: "Queso" };
+    expect("id" in draftToInput({ ...itemToDraft(item, "c1"), groups: [group] }).optionGroups[0]).toBe(false);
   });
 });

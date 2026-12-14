@@ -39,6 +39,8 @@ export const menuSectionSchema = z.object({ name: name(MENU_LIMITS.sectionName, 
 export const menuCategorySchema = z.object({ name: name(MENU_LIMITS.categoryName, "de la categoría") });
 
 const optionSchema = z.object({
+  /** The existing option this edits; left out for a new one. */
+  id: id.optional(),
   name: name(MENU_LIMITS.optionName, "de la opción"),
   priceDelta: money("el precio extra"),
   available: z.boolean().optional(),
@@ -46,6 +48,8 @@ const optionSchema = z.object({
 
 const optionGroupSchema = z
   .object({
+    /** The existing group this edits; left out for a new one. */
+    id: id.optional(),
     name: name(MENU_LIMITS.groupName, "del grupo de opciones"),
     minSelect: z.number().int().min(0),
     maxSelect: z.number().int().min(1, "El cliente tiene que poder elegir al menos 1 opción."),

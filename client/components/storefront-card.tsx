@@ -37,7 +37,8 @@ export function StorefrontCard({ storefront, onEdit, onEditHours }: { storefront
     );
   };
 
-  const schedule = summarizeWeek(storefront.hours).join(" · ");
+  // Online storefronts have no opening hours (the backend refuses them), so they get no schedule or "Horarios".
+  const schedule = storefront.online ? "" : summarizeWeek(storefront.hours).join(" · ");
 
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background px-4 py-3.5">
@@ -51,10 +52,12 @@ export function StorefrontCard({ storefront, onEdit, onEditHours }: { storefront
             {storefront.category ?? (storefront.online ? "Online" : "Local físico")}
             {!storefront.active && " · Inactiva"}
           </p>
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-foreground/80" title={schedule || undefined}>
-            <Clock className="size-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{schedule || "Sin horarios cargados"}</span>
-          </p>
+          {!storefront.online && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-foreground/80" title={schedule || undefined}>
+              <Clock className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{schedule || "Sin horarios cargados"}</span>
+            </p>
+          )}
         </div>
       </div>
       {/* A menu, not labelled buttons, so the name and schedule keep the row's width. The "Horarios" tip anchors here, on the first card. */}
@@ -63,7 +66,7 @@ export function StorefrontCard({ storefront, onEdit, onEditHours }: { storefront
           label={`Acciones de ${storefront.name}`}
           items={[
             { label: "Editar", icon: <Pencil />, onSelect: onEdit },
-            { label: "Horarios", icon: <Clock />, onSelect: onEditHours },
+            ...(storefront.online ? [] : [{ label: "Horarios", icon: <Clock />, onSelect: onEditHours }]),
             ...(storefront.active ? [{ label: "Desactivar", icon: <Trash2 />, onSelect: handleDeactivate, destructive: true }] : []),
           ]}
         />

@@ -131,7 +131,8 @@ function itemBody(input: MenuItemInput): ActionResult<MenuItemRequest> {
       description: parsed.data.description,
       price: parsed.data.price,
       available: parsed.data.available,
-      // Always sent, even empty: on update the backend replaces the groups with exactly this list.
+      // Always sent, even empty: on update it is the item's full list. Groups and options carry the id of
+      // the saved row they edit, so the backend updates them in place and their ids (which carts hold) stay.
       optionGroups: parsed.data.optionGroups,
     },
   };
