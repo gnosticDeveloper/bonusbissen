@@ -1,5 +1,6 @@
 package studio.gnosticdeveloper.bonusbissen.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,4 +28,11 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, UUID> {
     List<MenuItem> findByCategoryIdOrderByPositionAscIdAsc(UUID categoryId);
 
     int countByCategoryId(UUID categoryId);
+
+    /** The given dishes, only those that belong to the storefront's menu. */
+    @Query(
+        "select i from MenuItem i join fetch i.category c join fetch c.section s "
+            + "where i.id in :ids and s.storefront.id = :storefrontId"
+    )
+    List<MenuItem> findOfStorefrontByIds(@Param("storefrontId") UUID storefrontId, @Param("ids") Collection<UUID> ids);
 }

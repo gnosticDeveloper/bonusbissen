@@ -33,6 +33,13 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        log.warn("Too many requests: {}", ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getPublicMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", String.valueOf(ex.getRetryAfterSeconds())).body(problem);
+    }
+
     @ExceptionHandler(SubscriptionLapsedException.class)
     public ResponseEntity<ProblemDetail> handleSubscriptionLapsed(SubscriptionLapsedException ex) {
         log.warn("Subscription lapsed: {}", ex.getMessage());

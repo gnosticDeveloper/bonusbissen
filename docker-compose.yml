@@ -77,6 +77,12 @@ services:
       MERCADOPAGO_BACK_URL: ${MERCADOPAGO_BACK_URL:-https://bonusbissen.store/billing}
       MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-unset}
       MERCHANT_ENCRYPTION_KEY: ${MERCHANT_ENCRYPTION_KEY:-unset}
+      MERCADOPAGO_OAUTH_CLIENT_ID: ${MERCADOPAGO_OAUTH_CLIENT_ID:-unset}
+      MERCADOPAGO_OAUTH_CLIENT_SECRET: ${MERCADOPAGO_OAUTH_CLIENT_SECRET:-unset}
+      MERCADOPAGO_OAUTH_REDIRECT_URI: ${MERCADOPAGO_OAUTH_REDIRECT_URI:-https://bonusbissen.store/mercadopago/oauth/callback}
+      MERCADOPAGO_OAUTH_DASHBOARD_URL: ${MERCADOPAGO_OAUTH_DASHBOARD_URL:-https://bonusbissen.store/d/settings}
+      MERCADOPAGO_ORDERS_WEBHOOK_SECRET: ${MERCADOPAGO_ORDERS_WEBHOOK_SECRET:-unset}
+      FRONTEND_URL: ${FRONTEND_URL:-https://bonusbissen.store}
     volumes:
       - uploads:/var/lib/bonusbissen/uploads
     ports:

@@ -65,6 +65,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/webhooks/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/mercadopago/oauth/callback").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/discover/*/orders").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 

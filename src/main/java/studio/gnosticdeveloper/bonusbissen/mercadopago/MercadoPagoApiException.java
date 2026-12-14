@@ -14,6 +14,11 @@ public class MercadoPagoApiException extends RuntimeException {
         this.statusCode = statusCode;
     }
 
+    /** MP rejected the credentials or grant itself (400/401/403), so retrying the same request is pointless. */
+    public boolean isRejected() {
+        return statusCode == 400 || statusCode == 401 || statusCode == 403;
+    }
+
     /** MP says the resource doesn't exist -- retrying can't change that. */
     public boolean isNotFound() {
         return statusCode == 404;

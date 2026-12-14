@@ -1,5 +1,6 @@
 package studio.gnosticdeveloper.bonusbissen.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,4 +17,7 @@ public interface MenuOptionGroupRepository extends JpaRepository<MenuOptionGroup
 
     @Query("select g from MenuOptionGroup g where g.item.id = :itemId order by g.position, g.id")
     List<MenuOptionGroup> findOfItem(@Param("itemId") UUID itemId);
+
+    @Query("select g from MenuOptionGroup g where g.item.id in :itemIds")
+    List<MenuOptionGroup> findOfItems(@Param("itemIds") Collection<UUID> itemIds);
 }

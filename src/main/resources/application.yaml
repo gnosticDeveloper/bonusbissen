@@ -148,3 +148,27 @@ app:
     # save_webhook tool) -- used to verify the x-signature header on inbound
     # notifications. Unset -> webhook rejects everything (fails closed).
     webhook-secret: ${MERCADOPAGO_WEBHOOK_SECRET:unset}
+    # Merchant-account checkouts for digital menu orders (separate MP application from the
+    # billing one above). Merchants connect through OAuth; money lands in their own account.
+    oauth:
+      client-id: ${MERCADOPAGO_OAUTH_CLIENT_ID:unset}
+      client-secret: ${MERCADOPAGO_OAUTH_CLIENT_SECRET:unset}
+      auth-url: ${MERCADOPAGO_OAUTH_AUTH_URL:https://auth.mercadopago.com.ar/authorization}
+      # Must match the redirect URL registered on the MP application exactly.
+      redirect-uri: ${MERCADOPAGO_OAUTH_REDIRECT_URI:https://bonusbissen.store/mercadopago/oauth/callback}
+      # Dashboard page the merchant lands on after connecting (?mercadopago=connected|error).
+      dashboard-url: ${MERCADOPAGO_OAUTH_DASHBOARD_URL:https://bonusbissen.store/d/settings}
+      state-ttl-minutes: 10
+    orders:
+      # Webhook secret of the OAuth application (not the billing one) for x-signature checks.
+      webhook-secret: ${MERCADOPAGO_ORDERS_WEBHOOK_SECRET:unset}
+      # Frontend origin used to build back_urls: {frontend-url}/s/{slug}/menu?order={id}
+      frontend-url: ${FRONTEND_URL:https://bonusbissen.store}
+      expiration-minutes: ${ORDER_EXPIRATION_MINUTES:60}
+      expire-cron: ${ORDER_EXPIRE_CRON:0 */5 * * * *}
+      # Public endpoint, so bounded: orders per minute per storefront and per signed-in user, and
+      # how many unpaid orders may be open at once. (Per-IP needs the real client IP forwarded.)
+      rate-limit-per-minute: 30
+      user-rate-limit-per-minute: 10
+      max-pending-per-storefront: 200
+      max-pending-per-user: 5
