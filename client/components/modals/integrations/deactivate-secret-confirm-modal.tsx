@@ -1,6 +1,7 @@
 "use client";
 
 import { deactivateSecret } from "@/app/d/[slug]/(admin-only)/secretos/actions";
+import { ActionsMenu } from "@/components/actions-menu";
 import { useModal } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 import { maskedSecret } from "@/lib/helpers/secret-hint";
@@ -76,3 +77,25 @@ export default function DeactivateSecretConfirm({ secret }: { secret: Integratio
     </div>
   );
 }
+
+/** Mobile card variant: the same deactivation, behind a "more actions" menu. */
+export const SecretActionsMenu = ({ secret }: { secret: IntegrationResponse }) => {
+  const { open } = useModal();
+  return (
+    <ActionsMenu
+      label={`Acciones para ${secret.name}`}
+      items={[
+        {
+          label: "Desactivar",
+          icon: <Minus aria-hidden="true" />,
+          destructive: true,
+          onSelect: () =>
+            open(<DeactivateSecretConfirm secret={secret} />, {
+              title: "Desactivar clave",
+              description: "",
+            }),
+        },
+      ]}
+    />
+  );
+};

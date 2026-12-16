@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, UsersRound } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, UsersRound } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { SearchParamsPaginationControls } from "@/components/search-params-pagination-controls";
@@ -9,6 +9,7 @@ import { formatDate, formatNumber } from "@/lib/helpers/format";
 import { cn } from "@/lib/helpers/utils";
 import { getStorefrontCustomers } from "./actions";
 import { CustomerSearch } from "./customer-search";
+import { CustomerSortSelect, type CustomerSortOption } from "./customer-sort-select";
 import {
   customerSortDirectionFrom,
   customerSortFrom,
@@ -24,6 +25,21 @@ type PageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
+const MOBILE_SORT_OPTIONS: { key: CustomerSortKey; dir: CustomerSortDirection; label: string }[] = [
+  { key: "joinedAt", dir: "desc", label: "Más nuevos primero" },
+  { key: "joinedAt", dir: "asc", label: "Más antiguos primero" },
+  { key: "name", dir: "asc", label: "Nombre (A-Z)" },
+  { key: "name", dir: "desc", label: "Nombre (Z-A)" },
+  { key: "balance", dir: "desc", label: "Más puntos" },
+  { key: "balance", dir: "asc", label: "Menos puntos" },
+  { key: "totalEarned", dir: "desc", label: "Más puntos sumados" },
+  { key: "totalEarned", dir: "asc", label: "Menos puntos sumados" },
+  { key: "totalRedeemed", dir: "desc", label: "Más puntos canjeados" },
+  { key: "totalRedeemed", dir: "asc", label: "Menos puntos canjeados" },
+  { key: "lastActivityAt", dir: "desc", label: "Actividad más reciente" },
+  { key: "lastActivityAt", dir: "asc", label: "Actividad más antigua" },
+];
+
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function CustomersPage({ params, searchParams }: PageProps) {
@@ -38,9 +54,8 @@ export default async function CustomersPage({ params, searchParams }: PageProps)
   const storefrontId = session.sf;
   const result = storefrontId ? await getStorefrontCustomers(storefrontId, { search: query, page, sort, direction }) : null;
 
-  /** Href that sorts by `key`: flips the direction on the active column, and goes back to the first page. */
-  const sortHref = (key: CustomerSortKey) => {
-    const next: CustomerSortDirection = key !== sort ? firstDirectionFor(key) : direction === "asc" ? "desc" : "asc";
+  /** Href that sorts by `key` in direction `next`, back on the first page. */
+  const hrefFor = (key: CustomerSortKey, next: CustomerSortDirection) => {
     const nextParams = new URLSearchParams();
 
     if (query) nextParams.set("query", query);
@@ -52,6 +67,17 @@ export default async function CustomersPage({ params, searchParams }: PageProps)
     const base = `/d/${slug}/clientes`;
     return nextParams.size > 0 ? `${base}?${nextParams}` : base;
   };
+
+  /** Href for a table header: flips the direction on the active column. */
+  const sortHref = (key: CustomerSortKey) =>
+    hrefFor(key, key !== sort ? firstDirectionFor(key) : direction === "asc" ? "desc" : "asc");
+
+  /** Mobile has no headers to tap, so the same sorts are offered in a select. */
+  const sortOptions: CustomerSortOption[] = MOBILE_SORT_OPTIONS.map(({ key, dir, label }) => ({
+    value: `${key}:${dir}`,
+    label,
+    href: hrefFor(key, dir),
+  }));
 
   const sortableHead = (key: CustomerSortKey, label: string, className: string) => {
     const active = key === sort;
@@ -110,7 +136,80 @@ export default async function CustomersPage({ params, searchParams }: PageProps)
         </>
       ) : (
         <>
-          <div className="overflow-hidden rounded-3xl border border-border bg-card" data-guide="customers-table">
+          {/* Mobile: one collapsible card per customer, so nothing clips or scrolls sideways. */}
+          <div className="flex flex-col gap-3 md:hidden">
+            <CustomerSortSelect options={sortOptions} value={`${sort}:${direction}`} />
+
+            <ul
+              className="flex flex-col gap-2"
+              data-guide="customers-table"
+              aria-label={`Clientes afiliados en este local${query ? ` que coinciden con «${query}»` : ""}`}
+            >
+              {result.data.items.map((customer) => (
+                <li key={customer.id}>
+                  <details className="group rounded-2xl border border-border bg-card">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-foreground/80">
+                          Se unió el <time dateTime={customer.joinedAt}>{formatDate(customer.joinedAt)}</time>
+                        </span>
+                        <span className="mt-0.5 block truncate text-base font-semibold leading-tight">{customer.name}</span>
+                        <span className="block truncate text-xs text-foreground/80">@{customer.username}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block font-serif text-lg font-semibold leading-tight tabular-nums">
+                          {formatNumber(customer.balance)}
+                        </span>
+                        <span className="block text-[11px] text-foreground/80">puntos</span>
+                      </span>
+                      <ChevronDown
+                        className="size-4 shrink-0 text-foreground/80 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                        aria-hidden="true"
+                      />
+                    </summary>
+
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border px-4 pb-4 pt-3 text-sm">
+                      <div className="col-span-2 min-w-0">
+                        <dt className="text-xs text-foreground/80">Email</dt>
+                        <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {customer.email ? (
+                            <>
+                              <span className="min-w-0 break-all">{customer.email}</span>
+                              <Badge tone={customer.emailVerified ? "success" : "warning"} className="shrink-0 text-[11px]">
+                                {customer.emailVerified ? "Verificado" : "Sin verificar"}
+                              </Badge>
+                            </>
+                          ) : (
+                            <span className="text-foreground/60">Sin email</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-foreground/80">Total sumados</dt>
+                        <dd className="mt-0.5 font-medium tabular-nums">{formatNumber(customer.totalEarned)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-foreground/80">Total canjeados</dt>
+                        <dd className="mt-0.5 font-medium tabular-nums">{formatNumber(customer.totalRedeemed)}</dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-xs text-foreground/80">Último movimiento</dt>
+                        <dd className="mt-0.5">
+                          {customer.lastActivityAt ? (
+                            <time dateTime={customer.lastActivityAt}>{formatDate(customer.lastActivityAt)}</time>
+                          ) : (
+                            <span className="text-foreground/60">Sin actividad</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="hidden overflow-hidden rounded-3xl border border-border bg-card md:block" data-guide="customers-table">
             <div className="overflow-x-auto">
               <table className="w-full min-w-240 text-left text-sm">
                 <caption className="sr-only">

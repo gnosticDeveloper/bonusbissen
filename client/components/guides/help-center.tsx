@@ -11,7 +11,7 @@ import { cn } from "@/lib/helpers/utils";
 import { GLOSSARY } from "@/lib/guides/glossary";
 import { guideKey, parseSeen, resetSeen, seenSnapshot, subscribeSeen } from "@/lib/guides/storage";
 import { useGuideReplay } from "@/lib/guides/store";
-import { appliesToRole, renderGuideBody, type ViewGuide } from "@/lib/guides/types";
+import { appliesToRole, isHelpStep, renderGuideBody, type GuideStep, type ViewGuide } from "@/lib/guides/types";
 import { VIEW_GUIDES } from "@/lib/guides/views";
 import type { UserRole } from "@/lib/types/user";
 import { Term } from "./guide-term";
@@ -22,6 +22,12 @@ const PROGRESS_LABEL: Record<Progress, string> = {
   unseen: "Sin ver",
   partial: "Tiene novedades",
   seen: "Vista",
+};
+
+/** Where a layout-specific step applies; the mobile layout is the one below `lg`. */
+const DEVICE_LABEL: Record<NonNullable<GuideStep["device"]>, string> = {
+  mobile: "En el celular",
+  desktop: "En la computadora",
 };
 
 const PROGRESS_CLASS: Record<Progress, string> = {
@@ -44,7 +50,7 @@ export function HelpCenter({ slug, role, guidesEnabled }: { slug: string; role: 
 
   function progressOf(view: ViewGuide): Progress | null {
     if (!seenSteps) return null;
-    const steps = view.steps.filter((step) => appliesToRole(step, role));
+    const steps = view.steps.filter((step) => appliesToRole(step, role) && isHelpStep(step));
     const seen = steps.filter((step) => seenSteps.has(guideKey(view.id, step.id))).length;
     return seen === 0 ? "unseen" : seen === steps.length ? "seen" : "partial";
   }
@@ -150,7 +156,7 @@ function GuideRow({ view, role, progress, open, onToggle, onReplay }: GuideRowPr
   const reduceMotion = useReducedMotion();
   const panelId = useId();
   const Icon = view.icon;
-  const steps = view.steps.filter((step) => appliesToRole(step, role));
+  const steps = view.steps.filter((step) => appliesToRole(step, role) && isHelpStep(step));
 
   return (
     <li>
@@ -205,7 +211,12 @@ function GuideRow({ view, role, progress, open, onToggle, onReplay }: GuideRowPr
                       {index + 1}
                     </span>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-semibold">{step.title}</h3>
+                      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                        {step.title}
+                        {step.device ? (
+                          <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-[11px] font-medium text-foreground/80">{DEVICE_LABEL[step.device]}</span>
+                        ) : null}
+                      </h3>
                       <div className="mt-1 space-y-1.5 text-sm leading-relaxed text-foreground/80">{renderGuideBody(step.body, { role })}</div>
                     </div>
                   </li>

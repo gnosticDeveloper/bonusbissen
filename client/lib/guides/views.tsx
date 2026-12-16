@@ -585,6 +585,7 @@ export const VIEW_GUIDES: ViewGuide[] = [
       {
         id: "filters",
         target: "audit-filters",
+        device: "desktop",
         title: "Quién hizo qué, y cuándo",
         body: (
           <>
@@ -599,6 +600,7 @@ export const VIEW_GUIDES: ViewGuide[] = [
       {
         id: "records",
         target: "audit-records",
+        device: "desktop",
         title: "Los resultados",
         body: (
           <p>
@@ -607,9 +609,97 @@ export const VIEW_GUIDES: ViewGuide[] = [
           </p>
         ),
       },
+      // Mobile layout (below `lg`), onboarding version: for people who never went through this tour.
+      {
+        id: "mobile-filters",
+        target: "audit-filter-button",
+        device: "mobile",
+        audience: "new",
+        addedOn: "2026-12-16",
+        title: "Quién hizo qué, y cuándo",
+        body: (
+          <>
+            <p>
+              Cada operación del negocio queda registrada: puntos, compras online, canjes, cambios en tu equipo, en las cuentas y en los programas, y
+              cierres de sesión.
+            </p>
+            <p>
+              Para ver registros, tocá <strong>Elegir filtros</strong> y elegí al menos uno: quién hizo la operación, a quién afectó o qué tipo de operación
+              fue. Los resultados se actualizan apenas elegís.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "mobile-results",
+        target: "audit-mobile-results",
+        device: "mobile",
+        audience: "new",
+        addedOn: "2026-12-16",
+        title: "Los resultados, en tarjetas",
+        body: (
+          <>
+            <p>
+              Aparecen acá, del más reciente al más antiguo. Cada tarjeta muestra la fecha y hora de Argentina, el tipo de operación con su color y quién la
+              hizo. Tocá una tarjeta para ver a quién afectó y el detalle: el motivo, la recompensa o el local cuando están disponibles.
+            </p>
+            <p>
+              Los filtros que elegiste quedan arriba de los resultados: tocá la <strong>×</strong> de uno para quitarlo, o <strong>Filtros</strong> para
+              cambiarlos.
+            </p>
+          </>
+        ),
+      },
+      // Mobile layout, "what's new" version: for people who already finished the tour before this redesign.
+      {
+        id: "mobile-whats-new-filters",
+        target: "audit-filter-button",
+        device: "mobile",
+        audience: "returning",
+        addedOn: "2026-12-16",
+        title: "Los filtros ahora se abren desde un botón",
+        body: (
+          <>
+            <p>Para que los resultados tengan más lugar, en el celular los filtros se eligen en un panel que abre este botón.</p>
+            <p>
+              Funcionan igual que antes: elegí al menos uno y los resultados se actualizan solos. Los filtros activos quedan a la vista arriba de los
+              resultados, y con la <strong>×</strong> quitás cada uno.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "mobile-whats-new-results",
+        target: "audit-mobile-results",
+        device: "mobile",
+        audience: "returning",
+        addedOn: "2026-12-16",
+        title: "Los resultados ahora son tarjetas",
+        body: (
+          <p>
+            Ya no hace falta desplazarse de costado: cada tarjeta muestra la fecha y hora, el tipo de operación con su color y quién la hizo. Tocala para ver
+            a quién afectó y el detalle.
+          </p>
+        ),
+      },
       HELP_BUTTON_STEP("help"),
     ],
-    tips: [],
+    tips: [
+      {
+        id: "mobile-expand-card",
+        target: "audit-card",
+        body: <p>Tocá una tarjeta para ver quién hizo la operación, a quién afectó y el detalle. Volvé a tocarla para cerrarla.</p>,
+      },
+      {
+        id: "mobile-active-filters",
+        target: "audit-active-filters",
+        body: (
+          <p>
+            Estos son tus filtros activos. Tocá la <strong>×</strong> de uno para quitarlo, o <strong>Filtros</strong> para cambiarlos.
+          </p>
+        ),
+      },
+    ],
   },
 ];
 

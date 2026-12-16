@@ -192,7 +192,7 @@ type SidebarProps = {
  * Oculta los items de los módulos apagados y descarta las secciones que quedan vacías.
  * Como el filtro por rol, es solo visibilidad: no es control de acceso.
  */
-function filterByModules(sections: NavSection[], enabled: Record<NavModule, boolean>): NavSection[] {
+export function filterByModules(sections: NavSection[], enabled: Record<NavModule, boolean>): NavSection[] {
   return sections
     .map((section) => ({ ...section, items: section.items.filter((item) => !item.module || enabled[item.module]) }))
     .filter((section) => section.items.length > 0);

@@ -209,6 +209,30 @@ button {
     }
 }
 
+/* Native <dialog> bottom sheet (audit filters on mobile): slides up from the bottom edge. */
+.sheet-dialog[open] {
+    transform: translateY(0);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+
+    @starting-style {
+        transform: translateY(100%);
+    }
+}
+.sheet-dialog::backdrop {
+    transition: opacity 0.2s ease-out;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-dialog[open],
+    .sheet-dialog::backdrop {
+        transition: none;
+    }
+}
+
 /*
  * Dashboard navigation scroll area (components/dashboard-shell.tsx → NavScroller). No scrollbar:
  * it would narrow the links and clip the collapsed rail's badges. The edges fade out while there
