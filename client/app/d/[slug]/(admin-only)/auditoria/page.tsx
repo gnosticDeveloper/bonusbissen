@@ -204,6 +204,39 @@ const OPERATIONS: OperationOption[] = [
 const OPERATION_CHOICES: (OperationOption | null)[] = [null, ...OPERATIONS];
 const ALL_OPERATIONS_LABEL = "Todos los tipos";
 const TYPEAHEAD_RESET_MS = 600;
+
+/** Where the operation list opens and how tall it may be, measured when it opens. */
+type ListPlacement = { up: boolean; maxHeight: number };
+/** 24rem, the list's height when there is room for it. */
+const LIST_PREFERRED_HEIGHT = 384;
+/** Gap between trigger and list (`mt-1.5`) plus a margin from the edge of the visible area. */
+const LIST_GAP = 6;
+const LIST_EDGE = 12;
+
+/** The nearest ancestor that scrolls or clips: the dashboard's content area, or the mobile filter sheet's body. */
+function clippingAncestor(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(parent).overflowY)) return parent;
+  }
+  return null;
+}
+
+/**
+ * Opens the list on the side with more room and caps its height to that room, so it never reaches
+ * past the visible area: an absolutely positioned list that does would make the whole page scroll.
+ */
+function placeList(trigger: HTMLElement): ListPlacement {
+  const rect = trigger.getBoundingClientRect();
+  const bounds = clippingAncestor(trigger)?.getBoundingClientRect();
+  const top = Math.max(bounds?.top ?? 0, 0);
+  const bottom = Math.min(bounds?.bottom ?? window.innerHeight, window.innerHeight);
+  const below = bottom - rect.bottom - LIST_GAP - LIST_EDGE;
+  const above = rect.top - top - LIST_GAP - LIST_EDGE;
+  const preferred = Math.min(LIST_PREFERRED_HEIGHT, window.innerHeight * 0.6);
+
+  if (below >= preferred || below >= above) return { up: false, maxHeight: Math.max(0, Math.min(preferred, below)) };
+  return { up: true, maxHeight: Math.max(0, Math.min(preferred, above)) };
+}
 const PAGE_SIZE = 20;
 const dateFormatter = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Argentina/Buenos_Aires" });
 const normalize = (value: string) =>
@@ -260,8 +293,21 @@ function OperationSelect({
   const selectedIndex = Math.max(0, OPERATION_CHOICES.findIndex((operation) => (operation?.id ?? null) === (selected?.id ?? null)));
   const lastIndex = OPERATION_CHOICES.length - 1;
 
+  const [placement, setPlacement] = useState<ListPlacement>({ up: false, maxHeight: LIST_PREFERRED_HEIGHT });
+
   useEffect(() => {
-    if (open) listRef.current?.focus();
+    // preventScroll: focusing must not scroll the page to reveal the list; placement already keeps it in view.
+    if (open) listRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  // The available space changes with the window; keep the open list inside it.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      if (triggerRef.current) setPlacement(placeList(triggerRef.current));
+    };
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
   }, [open]);
 
   useEffect(() => {
@@ -274,6 +320,7 @@ function OperationSelect({
   }, []);
 
   function openList(index = selectedIndex) {
+    if (triggerRef.current) setPlacement(placeList(triggerRef.current));
     setActiveIndex(index);
     setOpen(true);
   }
@@ -373,7 +420,11 @@ function OperationSelect({
           onBlur={(event) => {
             if (!rootRef.current?.contains(event.relatedTarget)) closeList({ restoreFocus: false });
           }}
-          className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-2xl border border-border bg-card p-1.5 text-foreground shadow-lg outline-none"
+          style={{ maxHeight: placement.maxHeight }}
+          className={cn(
+            "absolute inset-x-0 z-50 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 text-foreground shadow-lg outline-none",
+            placement.up ? "bottom-full mb-1.5" : "top-full mt-1.5",
+          )}
         >
           {OPERATION_CHOICES.map((operation, index) => (
             <li
@@ -480,6 +531,42 @@ function AuditHelp() {
           20; usá filtros combinados para acotar búsquedas grandes.
         </p>
       </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Desktop layout (`lg` and up): filters column + results card that fills the viewport height.
+ * ---------------------------------------------------------------------------------------------- */
+
+/** Field hints only show on taller screens: below ~736px of height they'd push the filters past the fold. The "?" help explains the same. */
+const FILTER_HINT_CLASS = "hidden text-xs leading-5 text-foreground/80 [@media(min-height:46rem)]:block";
+/** Sticky header cells need an opaque fill: the same tint as `bg-background/60` over the card, mixed instead of layered. */
+const DESKTOP_TH_CLASS =
+  "sticky top-0 z-10 bg-[color-mix(in_oklab,var(--color-background)_60%,var(--color-card))] px-3 py-3 font-semibold shadow-[inset_0_-1px_0_var(--color-border)]";
+/** Loading, empty and error states, centered in the space the table would take. */
+const DESKTOP_STATE_CLASS = "flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center";
+
+/** Who did it and who it affected, stacked: used when the table is too narrow for separate columns. */
+function RecordPeople({ record }: { record: AuditRecord }) {
+  return (
+    <div className="space-y-2">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/70">Realizó</p>
+        <UserIdentity user={record.originatingUser} />
+      </div>
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/70">Afectados</p>
+        {record.affectedUsers.length ? (
+          <div className="space-y-1.5">
+            {record.affectedUsers.map((user) => (
+              <UserIdentity key={user.id} user={user} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-foreground/80">Sin usuarios afectados</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -808,13 +895,21 @@ export default function AuditPage() {
     if (dialog && !dialog.open) dialog.showModal();
   };
   const closeFilterSheet = () => filterSheetRef.current?.close();
+  const desktopTableRef = useRef<HTMLDivElement>(null);
+
+  /** Desktop pagination: the table scrolls inside its card, so the next page starts at its top. */
+  function changeDesktopPage(next: number) {
+    setPage(next);
+    desktopTableRef.current?.scrollTo({ top: 0 });
+  }
 
   /** Mobile pagination: the next page starts at the top of the results, not where the last one ended. */
   function changeMobilePage(next: number) {
     setPage(next);
     mobileResultsRef.current?.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
   }
-  const hasFilters = Boolean(originating || affected || operation);
+  const activeFilterCount = [originating, affected, operation].filter(Boolean).length;
+  const hasFilters = activeFilterCount > 0;
   const totalPages = records ? Math.ceil(records.length / PAGE_SIZE) : 0;
   const visibleRecords = records?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) ?? [];
 
@@ -870,8 +965,8 @@ export default function AuditPage() {
   }
 
   return (
-    <main className="mx-auto min-h-0 w-full text-foreground">
-      <header className="mb-4 lg:mb-3">
+    <main className="mx-auto min-h-0 w-full text-foreground lg:flex lg:h-full lg:flex-col">
+      <header className="mb-4 shrink-0 lg:mb-4">
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground">Programa de fidelización</p>
         <div className="flex items-center gap-2">
           <h1 className="text-3xl font-semibold tracking-tighter sm:text-4xl">Auditoría</h1>
@@ -965,93 +1060,96 @@ export default function AuditPage() {
         </div>
       </MobileFilterSheet>
 
-      {/* Desktop layout */}
-      <div className="hidden min-h-0 gap-5 lg:grid">
-        <Card className="rounded-3xl border-border bg-card shadow-[0_14px_40px_rgba(25,24,23,0.06)]" data-guide="audit-filters">
-          <CardHeader className="border-b border-border px-5 py-5 sm:px-6">
+
+      {/*
+        Desktop layout: filters on the left, results on the right. The page fills the viewport and only
+        the table scrolls, inside its card. The table adapts to the results card's width (container
+        queries), not the window: 2 columns when narrow, 3 in between, 5 when there is room.
+      */}
+      <div className="hidden min-h-88 gap-5 lg:grid lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] 2xl:grid-cols-[20rem_minmax(0,1fr)]">
+        <Card className="flex min-h-0 flex-col rounded-3xl border-border bg-card shadow-[0_14px_40px_rgba(25,24,23,0.06)]" data-guide="audit-filters">
+          <CardHeader className="border-b border-border px-5 py-4">
             <CardTitle className="flex items-center gap-3 text-base tracking-[-0.02em]">
-              <span className="grid size-10 place-items-center rounded-2xl bg-primary/10">
-                <ListFilter className="size-5" aria-hidden="true" />
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10">
+                <ListFilter className="size-4" aria-hidden="true" />
               </span>
-              <span>
-                <span className="block">Filtrar registros</span>
-                <span className="mt-1 block text-xs font-normal text-foreground/80">Elegí al menos un filtro. Los filtros se combinan.</span>
+              <span className="min-w-0 flex-1">
+                <span className="block">Filtros</span>
+                <span className="mt-0.5 block text-xs font-normal text-foreground/80">Elegí al menos uno. Se combinan.</span>
               </span>
+              {hasFilters ? (
+                <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                  {activeFilterCount} {activeFilterCount === 1 ? "activo" : "activos"}
+                </span>
+              ) : null}
             </CardTitle>
           </CardHeader>
-          <CardContent className="px-5 py-5 sm:px-6 sm:py-6">
-            <div className="space-y-5">
-              <div className="grid gap-5 lg:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="audit-originating" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
-                    Quién realizó la operación
-                  </Label>
-                  <Autocomplete<AuditUser>
-                    inputId="audit-originating"
-                    selected={originating}
-                    onSelect={(user) => changeFilters(user, affected, operation)}
-                    onClear={() => changeFilters(null, affected, operation)}
-                    fetchFn={fetchUsers}
-                    getId={(user) => user.id}
-                    displayKeys={["name", "username"]}
-                    placeholder="Buscar por nombre o email…"
-                  />
-                  <p className="text-xs leading-5 text-foreground/80">La persona que inició la acción: puede ser un cliente o personal de una sucursal.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="audit-affected" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
-                    Usuario afectado
-                  </Label>
-                  <Autocomplete<AuditUser>
-                    inputId="audit-affected"
-                    selected={affected}
-                    onSelect={(user) => changeFilters(originating, user, operation)}
-                    onClear={() => changeFilters(originating, null, operation)}
-                    fetchFn={fetchUsers}
-                    getId={(user) => user.id}
-                    displayKeys={["name", "username"]}
-                    placeholder="Buscar por nombre o email…"
-                  />
-                  <p className="text-xs leading-5 text-foreground/80">La persona sobre la que se realizó la operación.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="audit-operation" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
-                    Tipo de operación
-                  </Label>
-                  <OperationSelect selected={operation} onChange={(value) => changeFilters(originating, affected, value)} />
-                  <p className="text-xs leading-5 text-foreground/80">Elegí «Todos los tipos» para no filtrar por operación.</p>
-                </div>
-              </div>
-              {operation?.id === "USER_CREATE" && (
-                <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-foreground">
-                  La creación de cuentas no se incluye en la auditoría por negocio. Esta operación no va a devolver registros.
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button type="button" variant="outline" className="rounded-xl" onClick={clearFilters} disabled={!hasFilters}>
-                  Limpiar filtros
-                </Button>
-
-              </div>
+          <CardContent className="flex-1 space-y-4 px-5 py-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="audit-originating" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
+                Quién realizó la operación
+              </Label>
+              <Autocomplete<AuditUser>
+                inputId="audit-originating"
+                selected={originating}
+                onSelect={(user) => changeFilters(user, affected, operation)}
+                onClear={() => changeFilters(null, affected, operation)}
+                fetchFn={fetchUsers}
+                getId={(user) => user.id}
+                displayKeys={["name", "username"]}
+                placeholder="Buscar por nombre o email…"
+              />
+              <p className={FILTER_HINT_CLASS}>La persona que inició la acción: puede ser un cliente o personal de una sucursal.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="audit-affected" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
+                Usuario afectado
+              </Label>
+              <Autocomplete<AuditUser>
+                inputId="audit-affected"
+                selected={affected}
+                onSelect={(user) => changeFilters(originating, user, operation)}
+                onClear={() => changeFilters(originating, null, operation)}
+                fetchFn={fetchUsers}
+                getId={(user) => user.id}
+                displayKeys={["name", "username"]}
+                placeholder="Buscar por nombre o email…"
+              />
+              <p className={FILTER_HINT_CLASS}>La persona sobre la que se realizó la operación.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="audit-operation" className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80">
+                Tipo de operación
+              </Label>
+              <OperationSelect selected={operation} onChange={(value) => changeFilters(originating, affected, value)} />
+              <p className={FILTER_HINT_CLASS}>Elegí «Todos los tipos» para no filtrar por operación.</p>
             </div>
           </CardContent>
+          <div className="shrink-0 border-t border-border px-5 py-3">
+            <Button type="button" variant="outline" className="w-full rounded-xl" onClick={clearFilters} disabled={!hasFilters}>
+              Limpiar filtros
+            </Button>
+          </div>
         </Card>
 
-        <Card className="overflow-hidden rounded-3xl border-border bg-card shadow-[0_14px_40px_rgba(25,24,23,0.06)]" data-guide="audit-records">
-          <CardHeader className="border-b border-border px-5 py-5 sm:px-6">
+        <Card className="@container flex min-h-0 flex-col overflow-hidden rounded-3xl border-border bg-card shadow-[0_14px_40px_rgba(25,24,23,0.06)]" data-guide="audit-records">
+          <CardHeader className="shrink-0 border-b border-border px-5 py-4">
             <CardTitle className="flex items-center gap-3 text-base tracking-[-0.02em]">
-              <span className="grid size-10 place-items-center rounded-2xl bg-primary/10">
-                <ClipboardList className="size-5" aria-hidden="true" />
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10">
+                <ClipboardList className="size-4" aria-hidden="true" />
               </span>
-              <span>
+              <span className="min-w-0 flex-1">
                 <span className="block">Registros de auditoría</span>
-                <span className="mt-1 block text-xs font-normal text-foreground/80">
-                  Más recientes primero · Fecha y hora de Argentina · Solo lectura
-                </span>
+                <span className="mt-0.5 block text-xs font-normal text-foreground/80">Más recientes primero · Fecha y hora de Argentina · Solo lectura</span>
               </span>
+              {records && records.length > 0 && !loading ? (
+                <span className="shrink-0 text-sm font-normal text-foreground/80">
+                  <span className="font-semibold text-foreground">{records.length}</span> {records.length === 1 ? "registro" : "registros"}
+                </span>
+              ) : null}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0" aria-busy={loading}>
+          <CardContent className="flex min-h-0 flex-1 flex-col p-0" aria-busy={loading}>
             <div role="status" aria-live="polite" className="sr-only">
               {loading
                 ? "Consultando los registros de auditoría."
@@ -1060,84 +1158,109 @@ export default function AuditPage() {
                   : "Elegí los filtros para consultar."}
             </div>
             {error ? (
-              <div role="alert" className="space-y-2 px-5 py-10 text-center sm:px-6">
+              <div role="alert" className={DESKTOP_STATE_CLASS}>
                 <p className="font-semibold">No pudimos consultar la auditoría</p>
                 <p className="text-sm text-foreground/80">{error}</p>
-                <Button type="button" variant="outline" className="rounded-xl" onClick={() => void loadRecords(originating, affected, operation)}>Reintentar</Button>
+                <Button type="button" variant="outline" className="mt-2 rounded-xl" onClick={() => void loadRecords(originating, affected, operation)}>
+                  Reintentar
+                </Button>
               </div>
             ) : loading ? (
-              <div className="flex items-center justify-center gap-2 px-5 py-12 text-sm text-foreground/80">
-                <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+              <div className={cn(DESKTOP_STATE_CLASS, "flex-row gap-2 text-sm text-foreground/80")}>
+                <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 Buscando los registros de tu negocio…
               </div>
             ) : records === null ? (
-              <div className="space-y-2 px-5 py-12 text-center sm:px-6">
-                <p className="font-semibold">Empezá por una búsqueda</p>
-                <p className="text-sm text-foreground/80">Elegí un usuario o un tipo de operación. Los registros se muestran automáticamente.</p>
+              <div className={DESKTOP_STATE_CLASS}>
+                <span className="grid size-12 place-items-center rounded-2xl bg-primary/10">
+                  <ListFilter className="size-5" aria-hidden="true" />
+                </span>
+                <p className="mt-1 font-semibold">Empezá por una búsqueda</p>
+                <p className="max-w-sm text-sm text-foreground/80">
+                  Elegí un usuario o un tipo de operación en los filtros de la izquierda. Los registros se muestran automáticamente.
+                </p>
               </div>
             ) : records.length === 0 ? (
-              <div className="space-y-2 px-5 py-12 text-center sm:px-6">
+              <div className={DESKTOP_STATE_CLASS}>
                 <p className="font-semibold">No encontramos registros con estos filtros</p>
-                <p className="text-sm text-foreground/80">Probá quitando un filtro o buscando otra persona u operación.</p>
+                <p className="max-w-sm text-sm text-foreground/80">
+                  {operation?.id === "USER_CREATE"
+                    ? "La creación de cuentas no se incluye en la auditoría por negocio. Probá con otro tipo de operación."
+                    : "Probá quitando un filtro o buscando otra persona u operación."}
+                </p>
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-240 text-left text-sm">
+                <div ref={desktopTableRef} className="min-h-0 flex-1 overflow-y-auto">
+                  <table className="w-full table-fixed text-left text-sm">
                     <caption className="sr-only">
                       Operaciones de tu negocio que cumplen los filtros seleccionados, ordenadas de más reciente a más antigua.
                     </caption>
-                    <thead className="border-b border-border bg-background/60 text-xs text-foreground/80">
+                    <thead className="text-xs text-foreground/80">
                       <tr>
-                        <th scope="col" className="px-5 py-4 font-semibold">
-                          Fecha y hora
+                        <th scope="col" className={cn(DESKTOP_TH_CLASS, "w-40 pl-5 @xl:w-44 @5xl:w-36")}>
+                          Fecha y hora<span className="@5xl:hidden"> · Operación</span>
                         </th>
-                        <th scope="col" className="px-4 py-4 font-semibold">
+                        <th scope="col" className={cn(DESKTOP_TH_CLASS, "hidden w-52 @5xl:table-cell")}>
                           Operación
                         </th>
-                        <th scope="col" className="px-4 py-4 font-semibold">
-                          Realizó la operación
+                        <th scope="col" className={cn(DESKTOP_TH_CLASS, "hidden w-44 @xl:table-cell")}>
+                          <span className="@5xl:hidden">Personas</span>
+                          <span className="hidden @5xl:inline">Realizó la operación</span>
                         </th>
-                        <th scope="col" className="px-4 py-4 font-semibold">
+                        <th scope="col" className={cn(DESKTOP_TH_CLASS, "hidden w-44 @5xl:table-cell")}>
                           Usuarios afectados
                         </th>
-                        <th scope="col" className="px-5 py-4 font-semibold">
-                          Detalle
+                        <th scope="col" className={cn(DESKTOP_TH_CLASS, "pr-5")}>
+                          <span className="@xl:hidden">Personas y detalle</span>
+                          <span className="hidden @xl:inline">Detalle</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {visibleRecords.map((record) => {
                         const metadata = OPERATIONS.find((value) => value.id === record.operationType);
-                        const validDate = !Number.isNaN(Date.parse(record.createdAt));
+                        const date = formatRecordDate(record.createdAt);
+                        const details = auditDetailLines(record) ?? [];
                         return (
                           <tr key={record.operationId} className="align-top transition-colors hover:bg-primary/5">
-                            <td className="whitespace-nowrap px-5 py-5 text-xs">
-                              {validDate ? (
-                                <time dateTime={record.createdAt}>{dateFormatter.format(new Date(record.createdAt))}</time>
-                              ) : (
-                                "Fecha no disponible"
-                              )}
+                            <td className="py-4 pl-5 pr-3 text-xs">
+                              {date ? <time dateTime={record.createdAt}>{date}</time> : "Fecha no disponible"}
+                              <div className="mt-2 @5xl:hidden">
+                                {metadata ? <OperationBadge operation={metadata} className="max-w-full" /> : "Operación no disponible"}
+                              </div>
                             </td>
-                            <td className="px-4 py-5">{metadata ? <OperationBadge operation={metadata} /> : "Operación no disponible"}</td>
-                            <td className="max-w-52 px-4 py-5">
-                              <UserIdentity user={record.originatingUser} />
+                            <td className="hidden px-3 py-4 @5xl:table-cell">
+                              {metadata ? <OperationBadge operation={metadata} className="max-w-full" /> : "Operación no disponible"}
                             </td>
-                            <td className="max-w-52 space-y-3 px-4 py-5">
+                            <td className="hidden px-3 py-4 @xl:table-cell">
+                              <div className="@5xl:hidden">
+                                <RecordPeople record={record} />
+                              </div>
+                              <div className="hidden @5xl:block">
+                                <UserIdentity user={record.originatingUser} />
+                              </div>
+                            </td>
+                            <td className="hidden space-y-3 px-3 py-4 @5xl:table-cell">
                               {record.affectedUsers.length ? (
                                 record.affectedUsers.map((user) => <UserIdentity key={user.id} user={user} />)
                               ) : (
                                 <span className="text-foreground/80">Sin usuarios afectados</span>
                               )}
                             </td>
-                            <td className="min-w-72 max-w-md px-5 py-5">
-                              <ul className="space-y-1 wrap-break-word text-xs leading-5 text-foreground/80">
-                                {auditDetailLines(record)?.map((line, index) => (
-                                  <li key={index} className="whitespace-pre-wrap">
-                                    {line}
-                                  </li>
-                                ))}
-                              </ul>
+                            <td className="py-4 pl-3 pr-5">
+                              <div className="mb-3 @xl:hidden">
+                                <RecordPeople record={record} />
+                              </div>
+                              {details.length ? (
+                                <ul className="space-y-1 wrap-break-word text-xs leading-5 text-foreground/80">
+                                  {details.map((line, index) => (
+                                    <li key={index} className="whitespace-pre-wrap">
+                                      {line}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : null}
                             </td>
                           </tr>
                         );
@@ -1147,26 +1270,22 @@ export default function AuditPage() {
                 </div>
                 <nav
                   aria-label="Páginas de registros de auditoría"
-                  className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6"
+                  className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border px-5 py-3"
                 >
                   <p className="text-xs text-foreground/80">
-                    Mostrando {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, records.length)} de {records.length} registros · Página{" "}
-                    {page + 1} de {totalPages}
+                    Mostrando {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, records.length)} de {records.length} · Página {page + 1} de{" "}
+                    {totalPages}
                   </p>
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setPage((current) => current - 1)} disabled={page === 0}>
-                      Anterior
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((current) => current + 1)}
-                      disabled={page + 1 >= totalPages}
-                    >
-                      Siguiente
-                    </Button>
-                  </div>
+                  {totalPages > 1 ? (
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => changeDesktopPage(page - 1)} disabled={page === 0}>
+                        Anterior
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => changeDesktopPage(page + 1)} disabled={page + 1 >= totalPages}>
+                        Siguiente
+                      </Button>
+                    </div>
+                  ) : null}
                 </nav>
               </>
             )}
