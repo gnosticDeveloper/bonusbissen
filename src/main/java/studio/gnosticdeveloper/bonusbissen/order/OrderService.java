@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -97,15 +95,14 @@ public class OrderService {
 
     /**
      * @param userId         the signed-in customer, or null for a guest
-     * @param idempotencyKey optional; a repeat with the same key returns the original checkout
+     * @param idempotencyKey optional; each key may be used once per storefront, a repeat is a 409
      */
     public CheckoutResponse create(UUID storefrontId, OrderRequest request, UUID userId, String idempotencyKey) {
         validate(storefrontId, request, idempotencyKey);
         rateLimiter.check(storefrontId, userId);
         if (idempotencyKey != null) {
-            Optional<CustomerOrder> existing = orderRepository.findByStorefrontIdAndIdempotencyKey(storefrontId, idempotencyKey);
-            if (existing.isPresent()) {
-                return replay(existing.get(), userId);
+            if (orderRepository.findByStorefrontIdAndIdempotencyKey(storefrontId, idempotencyKey).isPresent()) {
+                throw keyAlreadyUsed(storefrontId);
             }
         }
 
@@ -124,11 +121,11 @@ public class OrderService {
         try {
             order = transactions.execute(status -> insert(storefront, request, userId, idempotencyKey));
         } catch (DataIntegrityViolationException e) {
-            // Two requests with the same key raced past the lookup above; the loser replays the winner.
-            if (idempotencyKey == null) {
-                throw e;
+            // Two requests with the same key raced past the lookup above; the loser is refused like any reuse.
+            if (idempotencyKey != null && orderRepository.findByStorefrontIdAndIdempotencyKey(storefrontId, idempotencyKey).isPresent()) {
+                throw keyAlreadyUsed(storefrontId);
             }
-            return replay(orderRepository.findByStorefrontIdAndIdempotencyKey(storefrontId, idempotencyKey).orElseThrow(() -> e), userId);
+            throw e;
         }
 
         try {
@@ -233,17 +230,12 @@ public class OrderService {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    private CheckoutResponse replay(CustomerOrder order, UUID userId) {
-        if (!Objects.equals(order.getUserId(), userId)) {
-            throw new ConflictException("Idempotency key reused by a different customer", "Esa solicitud ya se usó. Probá de nuevo.");
-        }
-        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-            throw new ConflictException("Order " + order.getId() + " is " + order.getStatus(), "Ese pedido ya no está pendiente de pago. Armá uno nuevo.");
-        }
-        if (order.getCheckoutUrl() == null) {
-            throw new ConflictException("Order " + order.getId() + " has no checkout yet", "Tu pedido todavía se está procesando. Probá de nuevo en unos segundos.");
-        }
-        return new CheckoutResponse(order.getId(), order.getCheckoutUrl());
+    /** A key is good for one order only: reusing it never returns the earlier checkout, whoever asks. */
+    private static ConflictException keyAlreadyUsed(UUID storefrontId) {
+        return new ConflictException(
+            "Idempotency key already used at storefront " + storefrontId,
+            "Esa solicitud ya se usó. Armá el pedido de nuevo."
+        );
     }
 
     private static void validate(UUID storefrontId, OrderRequest request, String idempotencyKey) {

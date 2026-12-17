@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -508,30 +509,32 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     // ---- idempotency and limits ----
 
     @Test
-    void aRetryWithTheSameKeyReturnsTheOriginalCheckoutWithoutASecondOrder() {
+    void aKeyIsGoodForOneOrderAndAnyReuseIsRefused() {
         Shop shop = connectedShop("idem");
+        createUser("idem-user");
+        String token = loginUser("idem-user");
 
-        ResponseEntity<String> first = place(shop.storefront(), pizzaOrder(shop), null, "key-1");
-        ResponseEntity<String> second = place(shop.storefront(), pizzaOrder(shop), null, "key-1");
-
-        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(second.getBody()).isEqualTo(first.getBody());
+        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "key-1").getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        // Same key: a guest, another customer or a changed cart all get a 409 and never see the earlier checkout.
+        ResponseEntity<String> again = place(shop.storefront(), pizzaOrder(shop), null, "key-1");
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(again.getBody()).doesNotContain("checkoutUrl");
+        assertThat(place(shop.storefront(), pizzaOrder(shop), token, "key-1").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(ordersOf(shop.storefront())).isEqualTo(1);
         verify(sellerClient, times(1)).createOrder(anyString(), anyString(), anyMap());
+
         assertThat(place(shop.storefront(), pizzaOrder(shop), null, "key-2").getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(ordersOf(shop.storefront())).isEqualTo(2);
+        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "x".repeat(81)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
-    void anotherCustomerCannotReplayAKey() {
-        Shop shop = connectedShop("idem-owner");
-        createUser("idem-owner-user");
-        String token = loginUser("idem-owner-user");
-
-        assertThat(place(shop.storefront(), pizzaOrder(shop), token, "shared-key").getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "shared-key").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "x".repeat(81)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    void aKeyWhoseCheckoutFailedCanBeTriedAgain() {
+        Shop shop = connectedShop("idem-failed");
+        when(sellerClient.createOrder(anyString(), anyString(), anyMap())).thenThrow(new MercadoPagoApiException("down", 500));
+        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "retry-key").getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        doReturn(Map.of("id", "ORD-2", "checkout_url", "https://mp.test/checkout")).when(sellerClient).createOrder(anyString(), anyString(), anyMap());
+        assertThat(place(shop.storefront(), pizzaOrder(shop), null, "retry-key").getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 /** Calls MP's {@code /oauth/token}: trades an authorization code for tokens, and refreshes them. */
@@ -25,7 +26,7 @@ public class MercadoPagoOAuthClient {
         @Value("${app.mercadopago.oauth.client-secret}") String clientSecret,
         @Value("${app.mercadopago.oauth.redirect-uri}") String redirectUri
     ) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(MercadoPagoSellerClient.withTimeouts()).build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.redirectUri = redirectUri;
@@ -57,16 +58,21 @@ public class MercadoPagoOAuthClient {
         if ("unset".equals(clientId) || "unset".equals(clientSecret)) {
             throw new IllegalStateException("app.mercadopago.oauth client credentials are not configured");
         }
-        Map<String, Object> response = restClient
-            .post()
-            .uri("/oauth/token")
-            .body(body)
-            .retrieve()
-            .onStatus(HttpStatusCode::isError, (req, res) -> {
-                String responseBody = new String(res.getBody().readAllBytes());
-                throw new MercadoPagoApiException("Mercado Pago OAuth token request failed with status " + res.getStatusCode() + ": " + responseBody, res.getStatusCode().value());
-            })
-            .body(Map.class);
+        Map<String, Object> response;
+        try {
+            response = restClient
+                .post()
+                .uri("/oauth/token")
+                .body(body)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> {
+                    String responseBody = new String(res.getBody().readAllBytes());
+                    throw new MercadoPagoApiException("Mercado Pago OAuth token request failed with status " + res.getStatusCode() + ": " + responseBody, res.getStatusCode().value());
+                })
+                .body(Map.class);
+        } catch (ResourceAccessException e) {
+            throw new MercadoPagoApiException("Mercado Pago OAuth token request could not be completed: " + e.getMessage());
+        }
         if (response == null || response.get("access_token") == null || response.get("refresh_token") == null) {
             throw new MercadoPagoApiException("Mercado Pago OAuth response had no access or refresh token");
         }
