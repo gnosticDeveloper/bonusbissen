@@ -17,10 +17,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import studio.gnosticdeveloper.bonusbissen.dto.response.OpenStatusResponse;
+import studio.gnosticdeveloper.bonusbissen.entity.StaffRole;
 import studio.gnosticdeveloper.bonusbissen.entity.Storefront;
 import studio.gnosticdeveloper.bonusbissen.exception.BadRequestException;
 import studio.gnosticdeveloper.bonusbissen.exception.ConflictException;
@@ -42,6 +44,8 @@ import studio.gnosticdeveloper.bonusbissen.service.SubscriptionGuard;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+    /** What the staff list shows when no status is asked for: orders that were paid. Any status can be asked for explicitly. */
+    private static final List<OrderStatus> DEFAULT_STAFF_LIST = List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.REFUNDED);
 
     static final String CURRENCY = "ARS";
     private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 80;
@@ -110,6 +114,9 @@ public class OrderService {
             .findById(storefrontId)
             .filter(Storefront::isActive)
             .orElseThrow(() -> new NotFoundException("Storefront " + storefrontId + " not found or inactive", "No encontramos este local."));
+        if (request.tableNumber() != null && storefront.isOnline()) {
+            throw new BadRequestException("Table number sent to online storefront " + storefrontId, "Este local no tiene mesas.");
+        }
         UUID organizationId = storefront.getOrganization().getId();
         subscriptionGuard.requireAvailableToCustomers(organizationId);
         if (openStatusService.statusOf(List.of(storefront)).get(storefrontId).state() == OpenStatusResponse.State.CLOSED) {
@@ -154,15 +161,50 @@ public class OrderService {
         CustomerOrder order = orderRepository
             .findById(orderId)
             .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found", "No encontramos este pedido."));
-        return new OrderStatusResponse(order.getId(), order.getStorefrontId(), order.getStatus(), order.getTotal());
+        return new OrderStatusResponse(order.getId(), order.getStorefrontId(), order.getTableNumber(), order.getStatus(), order.getTotal());
     }
 
-    /** The organization's paid (and refunded) orders, newest payment first. */
+    /**
+     * Orders for staff, newest first. Without a status filter the list shows paid orders (pending, confirmed, refunded). A cashier only sees
+     * the storefront their session is signed into; an admin sees the whole organization, or one of
+     * its storefronts when {@code requestedStorefrontId} is given.
+     *
+     * @param sessionStorefrontId the storefront of the staff session
+     * @param status              optional filter, any status
+     */
     @Transactional(readOnly = true)
-    public Page<OrderResponse> listForOrganization(UUID organizationId, Pageable pageable) {
+    public Page<OrderResponse> listForStaff(
+        UUID organizationId, StaffRole role, UUID sessionStorefrontId, UUID requestedStorefrontId, OrderStatus status, Pageable pageable
+    ) {
+        UUID storefrontId = scopeOf(role, sessionStorefrontId, requestedStorefrontId);
+        List<OrderStatus> statuses = status == null ? DEFAULT_STAFF_LIST : List.of(status);
+        Page<CustomerOrder> page = storefrontId == null
+            ? orderRepository.findByOrganizationIdAndStatusIn(organizationId, statuses, pageable)
+            : orderRepository.findByOrganizationIdAndStorefrontIdAndStatusIn(organizationId, storefrontId, statuses, pageable);
+        return page.map(OrderResponse::of);
+    }
+
+    /** One order, whatever its status; anything out of the caller's scope is a 404. */
+    @Transactional(readOnly = true)
+    public OrderResponse findForStaff(UUID orderId, UUID organizationId, StaffRole role, UUID sessionStorefrontId) {
+        UUID storefrontId = scopeOf(role, sessionStorefrontId, null);
         return orderRepository
-            .findByOrganizationIdAndStatusIn(organizationId, List.of(OrderStatus.PAID, OrderStatus.REFUNDED), pageable)
-            .map(OrderResponse::of);
+            .findById(orderId)
+            .filter(o -> o.getOrganizationId().equals(organizationId))
+            .filter(o -> storefrontId == null || o.getStorefrontId().equals(storefrontId))
+            .map(OrderResponse::of)
+            .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found for staff", "No encontramos este pedido."));
+    }
+
+    /** The storefront a staff query is limited to, or null for the whole organization (admins only). */
+    private static UUID scopeOf(StaffRole role, UUID sessionStorefrontId, UUID requestedStorefrontId) {
+        if (role == StaffRole.ADMIN) {
+            return requestedStorefrontId;
+        }
+        if (sessionStorefrontId == null || (requestedStorefrontId != null && !requestedStorefrontId.equals(sessionStorefrontId))) {
+            throw new AccessDeniedException("Staff may only see orders of their own storefront");
+        }
+        return sessionStorefrontId;
     }
 
     private CustomerOrder insert(Storefront storefront, OrderRequest request, UUID userId, String idempotencyKey) {
@@ -187,6 +229,7 @@ public class OrderService {
         order.setStorefrontId(storefront.getId());
         order.setOrganizationId(storefront.getOrganization().getId());
         order.setUserId(userId);
+        order.setTableNumber(request.tableNumber());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setTotal(priced.total());
         order.setCurrency(CURRENCY);

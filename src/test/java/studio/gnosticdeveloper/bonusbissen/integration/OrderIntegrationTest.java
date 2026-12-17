@@ -665,10 +665,10 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         assertThat(notifyOrder(shop, "ORD-PAID").getStatusCode()).isEqualTo(HttpStatus.OK);
 
         CustomerOrder order = orderRepository.findById(checkout.orderId()).orElseThrow();
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
         assertThat(order.getMpPaymentId()).isEqualTo("ORD-PAID");
         assertThat(order.getPaidAt()).isNotNull();
-        assertThat(restTemplate.getForEntity(baseUrl() + "/discover/orders/" + checkout.orderId(), Map.class).getBody()).containsEntry("status", "PAID");
+        assertThat(restTemplate.getForEntity(baseUrl() + "/discover/orders/" + checkout.orderId(), Map.class).getBody()).containsEntry("status", "PENDING");
 
         // the menu changes afterwards; the order keeps what was charged
         var pizza = menuItemRepository.findById(shop.pizza().id()).orElseThrow();
@@ -681,6 +681,43 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aTableNumberIsStoredAndShownOnTheOrder() {
+        Shop shop = connectedShop("table");
+        Map<String, Object> withTable = new HashMap<>(pizzaOrder(shop));
+        withTable.put("tableNumber", 12);
+        CheckoutResponse checkout = placeOk(shop, withTable);
+        CheckoutResponse takeaway = placeOk(shop, pizzaOrder(shop));
+
+        assertThat(orderRepository.findById(checkout.orderId()).orElseThrow().getTableNumber()).isEqualTo(12);
+        assertThat(orderRepository.findById(takeaway.orderId()).orElseThrow().getTableNumber()).isNull();
+        assertThat(restTemplate.getForEntity(baseUrl() + "/discover/orders/" + checkout.orderId(), Map.class).getBody()).containsEntry("tableNumber", 12);
+    }
+
+    @Test
+    void aTableNumberOutOfRangeIsRejected() {
+        Shop shop = connectedShop("tablerange");
+        for (int bad : new int[] {0, -1, 1000}) {
+            Map<String, Object> body = new HashMap<>(pizzaOrder(shop));
+            body.put("tableNumber", bad);
+            assertThat(place(shop.storefront(), body).getStatusCode()).as("table " + bad).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(ordersOf(shop.storefront())).isZero();
+    }
+
+    @Test
+    void anOnlineStorefrontHasNoTables() {
+        Shop shop = connectedShop("tableonline");
+        Storefront storefront = shop.storefront();
+        storefront.setOnline(true);
+        storefrontRepository.save(storefront);
+        Map<String, Object> body = new HashMap<>(pizzaOrder(shop));
+        body.put("tableNumber", 3);
+
+        assertThat(place(storefront, body).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(ordersOf(storefront)).isZero();
+    }
+
+    @Test
     void aLegacyPaymentNotificationStillWorks() {
         Shop shop = connectedShop("legacy");
         CheckoutResponse checkout = placeOk(shop, pizzaOrder(shop));
@@ -689,7 +726,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(notify("payment", "pay-1", sellerOf(shop), ORDERS_SECRET).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        assertThat(statusOf(checkout.orderId())).isEqualTo(OrderStatus.PAID);
+        assertThat(statusOf(checkout.orderId())).isEqualTo(OrderStatus.PENDING);
     }
 
     @Test
@@ -782,6 +819,101 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aConfirmedOrderIsStillPaidItIsListedAndCanBeRefunded() {
+        Shop shop = connectedShop("confirmed");
+        CheckoutResponse checkout = placeOk(shop, pizzaOrder(shop));
+        mpOrderIs("ORD-C", checkout.orderId(), "processed", "17700.00");
+        notifyOrder(shop, "ORD-C");
+        var order = orderRepository.findById(checkout.orderId()).orElseThrow();
+        order.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.save(order);
+
+        assertThat(admin(shop.admin(), HttpMethod.GET, "/orders", null, String.class).getBody()).contains(checkout.orderId().toString(), "CONFIRMED");
+
+        notifyOrder(shop, "ORD-C");
+        assertThat(statusOf(checkout.orderId())).as("a repeated payment notification leaves it confirmed").isEqualTo(OrderStatus.CONFIRMED);
+
+        mpOrderIs("ORD-C", checkout.orderId(), "refunded", "17700.00");
+        notifyOrder(shop, "ORD-C");
+        assertThat(statusOf(checkout.orderId())).isEqualTo(OrderStatus.REFUNDED);
+    }
+
+    /** An order row placed straight in the database, for storefronts that have no menu of their own in the test. */
+    private CustomerOrder insertOrder(Storefront storefront, OrderStatus status) {
+        CustomerOrder order = new CustomerOrder();
+        order.setId(UUID.randomUUID());
+        order.setStorefrontId(storefront.getId());
+        order.setOrganizationId(storefront.getOrganization().getId());
+        order.setStatus(status);
+        order.setTotal(new BigDecimal("100.00"));
+        order.setCurrency("ARS");
+        OffsetDateTime now = OffsetDateTime.now();
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+        order.setExpiresAt(now.plusMinutes(30));
+        return orderRepository.save(order);
+    }
+
+    private ResponseEntity<String> get(String token, String path) {
+        return admin(token, HttpMethod.GET, path, null, String.class);
+    }
+
+    @Test
+    void staffConsultOrdersScopedToTheirRoleAndOrganization() {
+        Shop shop = connectedShop("staffview");
+        Shop other = connectedShop("staffview-other");
+        Storefront second = newStorefront(shop.org(), "Second");
+        createEmployee("ord-cashier-staffview", PW, StaffRole.CASHIER, shop.org(), shop.storefront());
+        String cashier = loginEmployee("ord-cashier-staffview", PW, shop.org().getId());
+
+        CustomerOrder pending = insertOrder(shop.storefront(), OrderStatus.PENDING);
+        CustomerOrder confirmed = insertOrder(shop.storefront(), OrderStatus.CONFIRMED);
+        CustomerOrder refunded = insertOrder(shop.storefront(), OrderStatus.REFUNDED);
+        CustomerOrder unpaid = insertOrder(shop.storefront(), OrderStatus.PENDING_PAYMENT);
+        CustomerOrder expired = insertOrder(shop.storefront(), OrderStatus.EXPIRED);
+        CustomerOrder elsewhere = insertOrder(second, OrderStatus.PENDING);
+        CustomerOrder foreign = insertOrder(other.storefront(), OrderStatus.PENDING);
+
+        // a cashier sees the paid orders of their own storefront only
+        String mine = get(cashier, "/orders").getBody();
+        assertThat(mine).contains(pending.getId().toString(), confirmed.getId().toString(), refunded.getId().toString());
+        assertThat(mine).doesNotContain(unpaid.getId().toString(), expired.getId().toString(), elsewhere.getId().toString(), foreign.getId().toString());
+        assertThat(get(cashier, "/orders?status=CONFIRMED").getBody()).contains(confirmed.getId().toString()).doesNotContain(pending.getId().toString());
+        assertThat(get(cashier, "/orders?status=PENDING_PAYMENT").getBody()).contains(unpaid.getId().toString()).doesNotContain(pending.getId().toString(), elsewhere.getId().toString());
+        assertThat(get(cashier, "/orders?status=EXPIRED").getBody()).contains(expired.getId().toString());
+        assertThat(get(cashier, "/orders?status=NOPE").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // a cashier cannot widen the scope
+        assertThat(get(cashier, "/orders?storefrontId=" + shop.storefront().getId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get(cashier, "/orders?storefrontId=" + second.getId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get(cashier, "/orders/" + elsewhere.getId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // an admin sees the organization, and can narrow to a storefront; never another organization
+        String all = get(shop.admin(), "/orders").getBody();
+        assertThat(all).contains(pending.getId().toString(), elsewhere.getId().toString()).doesNotContain(foreign.getId().toString(), unpaid.getId().toString());
+        String narrowed = get(shop.admin(), "/orders?storefrontId=" + second.getId()).getBody();
+        assertThat(narrowed).contains(elsewhere.getId().toString()).doesNotContain(pending.getId().toString());
+        assertThat(get(shop.admin(), "/orders?storefrontId=" + other.storefront().getId()).getBody()).doesNotContain(foreign.getId().toString());
+
+        // single order: any status when in scope, a plain 404 otherwise
+        assertThat(get(cashier, "/orders/" + pending.getId()).getBody()).contains(pending.getId().toString(), "PENDING");
+        assertThat(get(shop.admin(), "/orders/" + elsewhere.getId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get(shop.admin(), "/orders/" + foreign.getId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get(cashier, "/orders/" + unpaid.getId()).getBody()).contains(unpaid.getId().toString(), "PENDING_PAYMENT");
+        assertThat(get(shop.admin(), "/orders/" + expired.getId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get(cashier, "/orders/" + UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void ordersRequireStaffAuthentication() {
+        Shop shop = connectedShop("staffanon");
+        CustomerOrder order = insertOrder(shop.storefront(), OrderStatus.PENDING);
+
+        assertThat(restTemplate.getForEntity(baseUrl() + "/orders", String.class).getStatusCode().is4xxClientError()).isTrue();
+        assertThat(restTemplate.getForEntity(baseUrl() + "/orders/" + order.getId(), String.class).getStatusCode().is4xxClientError()).isTrue();
+    }
+
+    @Test
     void aSecondConfirmationOnAPaidOrderDoesNotReplaceTheFirst() {
         Shop shop = connectedShop("double");
         CheckoutResponse checkout = placeOk(shop, pizzaOrder(shop));
@@ -810,13 +942,13 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
         mpOrderIs("ORD-LATE", checkout.orderId(), "processed", "17700.00");
         notifyOrder(shop, "ORD-LATE");
-        assertThat(statusOf(checkout.orderId())).isEqualTo(OrderStatus.PAID);
+        assertThat(statusOf(checkout.orderId())).isEqualTo(OrderStatus.PENDING);
     }
 
     // ---- who can read orders ----
 
     @Test
-    void theMerchantListIsAdminOnlyAndScopedToTheOwnOrganization() {
+    void theStaffListIsScopedToTheOwnOrganization() {
         Shop mine = connectedShop("scope-a");
         Shop theirs = connectedShop("scope-b");
         CheckoutResponse order = placeOk(mine, pizzaOrder(mine));
@@ -827,7 +959,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(admin(mine.admin(), HttpMethod.GET, "/orders", null, String.class).getBody()).contains(order.orderId().toString());
         assertThat(admin(theirs.admin(), HttpMethod.GET, "/orders", null, String.class).getBody()).doesNotContain(order.orderId().toString());
-        assertThat(admin(cashier, HttpMethod.GET, "/orders", null, String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(admin(cashier, HttpMethod.GET, "/orders", null, String.class).getBody()).contains(order.orderId().toString());
         assertThat(restTemplate.getForEntity(baseUrl() + "/orders", String.class).getStatusCode().is4xxClientError()).isTrue();
     }
 

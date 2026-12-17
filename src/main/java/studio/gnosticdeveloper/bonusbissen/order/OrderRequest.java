@@ -12,14 +12,17 @@ import java.util.UUID;
 /**
  * What the customer wants. Only ids, quantities and notes: every price and name is read from the
  * menu on the server. {@code storefrontId} is optional and, when present, must match the URL.
+ * {@code tableNumber} is optional: it comes from the table QR and is only valid at physical storefronts.
  */
 public record OrderRequest(
     UUID storefrontId,
+    @Min(1) @Max(MAX_TABLE) Integer tableNumber,
     @NotEmpty @Size(max = MAX_LINES) List<@NotNull @Valid Line> lines
 ) {
 
     public static final int MAX_LINES = 50;
     public static final int MAX_OPTIONS = 1000;
+    public static final int MAX_TABLE = 999;
 
     public record Line(
         @NotNull UUID itemId,

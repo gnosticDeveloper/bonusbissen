@@ -10,6 +10,7 @@ public record OrderResponse(
     UUID id,
     UUID storefrontId,
     UUID userId,
+    Integer tableNumber,
     OrderStatus status,
     BigDecimal total,
     String currency,
@@ -24,7 +25,7 @@ public record OrderResponse(
 
     static OrderResponse of(CustomerOrder o) {
         return new OrderResponse(
-            o.getId(), o.getStorefrontId(), o.getUserId(), o.getStatus(), o.getTotal(), o.getCurrency(), o.getCreatedAt(), o.getPaidAt(),
+            o.getId(), o.getStorefrontId(), o.getUserId(), o.getTableNumber(), o.getStatus(), o.getTotal(), o.getCurrency(), o.getCreatedAt(), o.getPaidAt(),
             o.getLines().stream()
                 .map(l -> new Line(
                     l.getName(), l.getUnitPrice(), l.getQuantity(), l.getNote(), l.getLineTotal(),

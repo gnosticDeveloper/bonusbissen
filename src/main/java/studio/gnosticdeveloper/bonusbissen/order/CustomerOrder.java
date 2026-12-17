@@ -43,6 +43,10 @@ public class CustomerOrder {
     @Column(name = "user_id")
     private UUID userId;
 
+    /** Set when the order came from a table QR. */
+    @Column(name = "table_number")
+    private Integer tableNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status;

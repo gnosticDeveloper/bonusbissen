@@ -28,6 +28,10 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
 
     Page<CustomerOrder> findByOrganizationIdAndStatusIn(UUID organizationId, Collection<OrderStatus> statuses, Pageable pageable);
 
+    Page<CustomerOrder> findByOrganizationIdAndStorefrontIdAndStatusIn(
+        UUID organizationId, UUID storefrontId, Collection<OrderStatus> statuses, Pageable pageable
+    );
+
     @Modifying
     @Query("update CustomerOrder o set o.status = :expired, o.updatedAt = :now where o.status = :pending and o.expiresAt < :now")
     int expire(@Param("pending") OrderStatus pending, @Param("expired") OrderStatus expired, @Param("now") OffsetDateTime now);

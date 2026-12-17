@@ -145,7 +145,7 @@ public class OrderPaymentService {
     private void markPaid(UUID orderId, String paymentId) {
         transactions.executeWithoutResult(tx -> {
             CustomerOrder order = orderRepository.findByIdForUpdate(orderId).orElseThrow();
-            if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.REFUNDED) {
+            if (order.getStatus().wasPaid()) {
                 if (!paymentId.equals(order.getMpPaymentId())) {
                     log.warn("Order {} was already paid with payment {}; payment {} may need a manual refund", orderId, order.getMpPaymentId(), paymentId);
                 }
@@ -153,7 +153,7 @@ public class OrderPaymentService {
             }
             // PENDING_PAYMENT, or EXPIRED when the money arrived after the window: it was paid, so it is.
             OffsetDateTime now = OffsetDateTime.now(clock);
-            order.setStatus(OrderStatus.PAID);
+            order.setStatus(OrderStatus.PENDING);
             order.setMpPaymentId(paymentId);
             order.setPaidAt(now);
             order.setUpdatedAt(now);
@@ -165,7 +165,7 @@ public class OrderPaymentService {
     private void markRefunded(UUID orderId, String paymentId) {
         transactions.executeWithoutResult(tx -> {
             CustomerOrder order = orderRepository.findByIdForUpdate(orderId).orElseThrow();
-            if (order.getStatus() != OrderStatus.PAID || !paymentId.equals(order.getMpPaymentId())) {
+            if (!order.getStatus().isPaidAndActive() || !paymentId.equals(order.getMpPaymentId())) {
                 return;
             }
             order.setStatus(OrderStatus.REFUNDED);
