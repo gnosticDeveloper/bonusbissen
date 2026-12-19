@@ -25,6 +25,7 @@ test("a role only gets guides for views it can open", () => {
   assert.equal(findViewGuide("/d/abc/clientes", UserRole.CASHIER), null);
   assert.equal(findViewGuide("/d/abc/clientes", UserRole.ADMIN)?.id, "customers");
   assert.equal(findViewGuide("/d/abc/inicio", UserRole.CASHIER)?.id, "home");
+  assert.equal(findViewGuide("/d/abc/mesas", UserRole.CASHIER)?.id, "tables");
 });
 
 test("only dashboard views have guides", () => {

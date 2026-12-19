@@ -1,4 +1,4 @@
-import { Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Armchair, Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound, UtensilsCrossed } from "lucide-react";
 import { Term } from "@/components/guides/guide-term";
 import { OVERDUE_AFTER_DAYS } from "@/lib/helpers/dashboard";
 import { UserRole } from "@/lib/types/user";
@@ -370,6 +370,89 @@ export const VIEW_GUIDES: ViewGuide[] = [
         id: "help",
         target: "menu-help",
         body: <p>Tocá los «?» o pasá el mouse por encima para ver una explicación rápida de cada parte del menú.</p>,
+      },
+    ],
+  },
+  {
+    id: "tables",
+    path: "/mesas",
+    title: "Mesas",
+    summary: "Cómo cargar las mesas del local, descargar el QR de cada una y ver cuáles tienen pedidos pendientes.",
+    icon: Armchair,
+    roles: BOTH,
+    steps: [
+      {
+        id: "list",
+        target: "tables-list",
+        title: "Las mesas de este local",
+        body: (
+          <>
+            <p>
+              Cada tarjeta es una mesa, ordenadas por número. El número grande es el que lleva su <Term id="qr">código QR</Term> y el que queda
+              registrado en cada pedido hecho desde esa mesa.
+            </p>
+            <p>Las mesas son de cada local: si cambiás de local en el panel, ves las de ese otro local.</p>
+          </>
+        ),
+      },
+      {
+        id: "create",
+        target: "create-table",
+        title: "Sumá tus mesas",
+        roles: ADMIN,
+        body: (
+          <p>
+            Elegí un número que no se repita en este local, un nombre para ubicarla, como «Terraza 2», y si querés una nota que solo ve tu equipo. Para
+            cambiar algo después, tocá <strong>Editar</strong> en la tarjeta.
+          </p>
+        ),
+      },
+      {
+        id: "read-only",
+        title: "Para consultar",
+        roles: [UserRole.CASHIER],
+        body: <p>Podés ver las mesas y descargar sus códigos QR. Si hay que crear o cambiar una mesa, avisale a un administrador.</p>,
+      },
+      {
+        id: "qr",
+        target: "table-qr",
+        title: "Un QR por mesa",
+        body: (
+          <>
+            <p>
+              Descargalo e imprimilo para ponerlo sobre la mesa. El cliente lo escanea, abre el menú digital y su pedido queda asociado al número de esa
+              mesa.
+            </p>
+            <p>
+              Elegí <Term id="formatos-imagen">PNG o SVG</Term> según dónde lo vayas a imprimir. Si le cambiás el número a una mesa, volvé a imprimir su QR.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "pending",
+        target: "table-pending",
+        title: "Mesas con pedidos pendientes",
+        body: (
+          <p>
+            Cuando una mesa tiene <Term id="pedido-pendiente">pedidos pendientes</Term>, lo ves en su tarjeta con la cantidad. Tocá la etiqueta para ver
+            esos pedidos.
+          </p>
+        ),
+      },
+      HELP_BUTTON_STEP("help"),
+    ],
+    tips: [
+      {
+        id: "edit",
+        target: "table-edit",
+        roles: ADMIN,
+        body: <p>Desde acá cambiás el número, el nombre o la nota de la mesa. Por ahora las mesas no se pueden eliminar.</p>,
+      },
+      {
+        id: "note",
+        target: "table-note",
+        body: <p>Esta nota es solo para tu equipo: los clientes no la ven.</p>,
       },
     ],
   },

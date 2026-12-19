@@ -239,9 +239,23 @@ export function reconcileCart(lines: CartLine[], menu: Menu): ReconcileResult {
 
 /* ---------- checkout ---------- */
 
-export function toOrderRequest(storefrontId: string, lines: CartLine[]): CreateOrderRequest {
+/**
+ * A random v4 UUID for the `Idempotency-Key` header. `crypto.randomUUID` only exists on https (and
+ * localhost), so plain-http testing from a phone falls back to `getRandomValues`, which exists everywhere.
+ */
+export function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function toOrderRequest(storefrontId: string, lines: CartLine[], tableNumber?: number | null): CreateOrderRequest {
   return {
     storefrontId,
+    ...(tableNumber != null ? { tableNumber } : {}),
     lines: lines.map((line) => ({
       itemId: line.itemId,
       optionIds: line.options.map((option) => option.id),

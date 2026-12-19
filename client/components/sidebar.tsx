@@ -8,6 +8,7 @@ import { cn } from "@/lib/helpers/utils";
 import { NavItem, NavModule, NavSection } from "@/lib/navigation";
 import { UserRole } from "@/lib/types/user";
 import {
+  Armchair,
   Award,
   Building2,
   ChartColumn,
@@ -103,6 +104,17 @@ const STOREFRONT_NAV: NavItem[] = [
     icon: LayoutGrid,
     roles: [UserRole.ADMIN, UserRole.CASHIER],
     url: "/menu",
+    available: true,
+    show: true,
+    subgroup: MENU_SUBGROUP,
+    module: "menu",
+  } as const,
+  {
+    id: "tables",
+    label: "Mesas",
+    icon: Armchair,
+    roles: [UserRole.ADMIN, UserRole.CASHIER],
+    url: "/mesas",
     available: true,
     show: true,
     subgroup: MENU_SUBGROUP,

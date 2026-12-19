@@ -1,8 +1,9 @@
 "use client";
 
-import { useDeferredValue, useId, useState } from "react";
+import { useDeferredValue, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Clock, Search, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Armchair, Clock, Search, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { useModal } from "@/components/modal";
 import { OpenStatusBadge } from "@/components/open-status-badge";
@@ -12,12 +13,37 @@ import { cartCount, cartTotal, filterMenu, groupRuleLabel } from "@/lib/helpers/
 import { cn } from "@/lib/helpers/utils";
 import type { Menu, MenuCategory, MenuItem } from "@/lib/types/menu";
 import { ItemSheet } from "./item-sheet";
+import { OrderReturn } from "./order-return";
 import type { MenuStorefront } from "./types";
 import { useOrderingClosed } from "./use-ordering-closed";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/70";
 
-export function MenuView({ menu, storefront }: { menu: Menu; storefront: MenuStorefront }) {
+export function MenuView({
+  menu,
+  storefront,
+  scannedTable,
+  returnedOrderId,
+}: {
+  menu: Menu;
+  storefront: MenuStorefront;
+  /** `?table=N` from a table QR, already range-checked. */
+  scannedTable: number | null;
+  /** `?order=<id>`: the customer is back from Mercado Pago. */
+  returnedOrderId: string | null;
+}) {
+  const router = useRouter();
+  const { hydrated, tableNumber, setTable } = useCart(storefront.id);
+
+  // Remember the scanned table with this storefront's cart (after the saved cart is read, or reading
+  // it would overwrite the table), then drop it from the address so a shared link doesn't carry it.
+  useEffect(() => {
+    if (!hydrated || scannedTable === null) return;
+    setTable(scannedTable);
+    const href = returnedOrderId ? `/s/${storefront.id}/menu?order=${returnedOrderId}` : `/s/${storefront.id}/menu`;
+    router.replace(href, { scroll: false });
+  }, [hydrated, scannedTable, setTable, router, storefront.id, returnedOrderId]);
+
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const visible = filterMenu(menu, deferredQuery);
@@ -44,7 +70,15 @@ export function MenuView({ menu, storefront }: { menu: Menu; storefront: MenuSto
           <h1 className="text-[28px] font-semibold leading-tight tracking-[-1px] text-balance">{storefront.name}</h1>
         </div>
         <OpenStatusBadge status={storefront.openStatus} size="md" />
+        {tableNumber !== null && (
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-3 py-1 text-[13px] font-semibold">
+            <Armchair size={15} aria-hidden="true" />
+            Pedís para la mesa {tableNumber}
+          </p>
+        )}
       </header>
+
+      {returnedOrderId && <OrderReturn key={returnedOrderId} orderId={returnedOrderId} storefrontId={storefront.id} />}
 
       {closed && (
         <p role="status" className="mx-5 mb-3 flex items-start gap-2.5 rounded-[18px] bg-brand/15 px-4 py-3 text-[14px] leading-normal">

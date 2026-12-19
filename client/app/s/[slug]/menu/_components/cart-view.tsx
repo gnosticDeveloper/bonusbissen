@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Clock, Info, ShoppingBag, Trash2 } from "lucide-react";
+import { Armchair, ArrowLeft, Clock, Info, ShoppingBag, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Spinner } from "@/components/spinner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import {
   cartTotal,
   lineTotal,
   lineUnitPrice,
+  newIdempotencyKey,
   reconcileCart,
   toOrderRequest,
   type CartLine,
@@ -64,26 +65,55 @@ export function CartView({ menu, storefront, signedIn }: { menu: Menu; storefron
   const busy = pending || redirecting;
   const count = cartCount(cart.lines);
 
+  /*
+   * One idempotency key per order attempt. It is kept only while the last try got no answer (the
+   * order may exist): retrying the same cart then can't create a second order, the backend says 409
+   * instead. Any answer from the backend, or a change to the cart, starts a new key.
+   */
+  const attempt = useRef<{ key: string; signature: string; unanswered: boolean } | null>(null);
+
   const handleCheckout = () => {
     if (busy || closed || cart.lines.length === 0) return;
     setError(null);
+    const request = toOrderRequest(storefront.id, cart.lines, cart.tableNumber);
+    const signature = JSON.stringify(request);
+    const current = attempt.current?.signature === signature ? attempt.current : { key: newIdempotencyKey(), signature, unanswered: false };
+    const retryingUnanswered = current.unanswered;
+    attempt.current = current;
     startTransition(async () => {
       try {
-        const result = await createCheckout(toOrderRequest(storefront.id, cart.lines));
+        const result = await createCheckout(request, current.key);
         if (!result.ok) {
-          setError({ message: result.error });
+          if (result.status === undefined) {
+            // No response: keep the key, so trying again can't duplicate an order that went through.
+            current.unanswered = true;
+            setError({ message: result.error });
+            return;
+          }
+          attempt.current = null;
+          setError({
+            message:
+              retryingUnanswered && result.status === 409
+                ? `${result.error} Si tu intento anterior llegó al local sin abrir el pago, no se te cobró nada: tocá «Ir a pagar» otra vez para generar un pago nuevo.`
+                : result.error,
+          });
           return;
         }
         const url = safeCheckoutUrl(result.data.checkoutUrl);
         if (!url) {
+          attempt.current = null;
           setError({ message: "No pudimos abrir el pago. Probá de nuevo en un momento." });
           return;
         }
-        // The cart stays until payment is confirmed: coming back from Mercado Pago without paying keeps it.
+        // The cart stays until payment is confirmed: coming back from Mercado Pago without paying keeps
+        // it. Only this order's payment empties it (see OrderReturn).
+        attempt.current = null;
+        cart.setCheckout(result.data.orderId);
         setRedirecting(true);
         window.location.assign(url);
       } catch {
-        setError({ message: "No pudimos confirmar tu pedido. Revisá tu conexión antes de intentar de nuevo." });
+        current.unanswered = true;
+        setError({ message: "No pudimos confirmar tu pedido. Revisá tu conexión y esperá un momento antes de intentar de nuevo." });
       }
     });
   };
@@ -152,12 +182,28 @@ export function CartView({ menu, storefront, signedIn }: { menu: Menu; storefron
           </ul>
         )}
 
+        {cart.hydrated && cart.lines.length > 0 && cart.tableNumber !== null && (
+          <div className="flex items-center gap-3 rounded-[18px] border border-border bg-card py-1.5 pr-1.5 pl-4">
+            <Armchair size={18} className="shrink-0 text-brand-ink" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-[14px] leading-snug">
+              Te lo llevamos a la <strong className="font-bold">mesa {cart.tableNumber}</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => cart.setTable(null)}
+              disabled={busy}
+              className={cn("inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold underline underline-offset-4 hover:bg-foreground/10 disabled:opacity-40", FOCUS)}
+            >
+              No estoy en esa mesa
+            </button>
+          </div>
+        )}
+
         {cart.hydrated && cart.lines.length > 0 && (
           <p className="flex items-start gap-2 text-[13px] leading-normal text-foreground/75">
             <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            {signedIn
-              ? "Este pedido va a sumar puntos a tu cuenta cuando se confirme el pago."
-              : "Estás pidiendo como invitado: no hace falta una cuenta para pagar, pero este pedido no suma puntos."}
+            {/* The backend links a signed-in customer's order to their account; it doesn't award points for orders. */}
+            {signedIn ? "Este pedido queda guardado en tu cuenta." : "Estás pidiendo como invitado: no hace falta una cuenta para pagar."}
           </p>
         )}
       </main>

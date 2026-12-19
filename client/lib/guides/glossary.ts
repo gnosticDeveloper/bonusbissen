@@ -73,6 +73,13 @@ export const GLOSSARY = {
       "En cada grupo decidís si elegir es obligatorio u opcional y cuántas opciones puede marcar el cliente. Cada opción puede sumar un precio extra.",
     ],
   },
+  "pedido-pendiente": {
+    label: "Pedido pendiente",
+    definition: [
+      "Es un pedido del menú digital que el cliente ya pagó y que todavía nadie del equipo confirmó.",
+      "Los pedidos que se hacen desde el QR de una mesa guardan el número de esa mesa, para saber adónde llevarlos.",
+    ],
+  },
   cookies: {
     label: "Cookies",
     definition: [

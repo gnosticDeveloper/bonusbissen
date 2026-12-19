@@ -9,6 +9,7 @@ import {
   filterMenu,
   groupRuleLabel,
   missingGroups,
+  newIdempotencyKey,
   orderingClosed,
   reconcileCart,
   toggleOption,
@@ -154,6 +155,28 @@ describe("prices and lines", () => {
         { itemId: "i-coffee", optionIds: [], quantity: 1 },
       ],
     });
+  });
+
+  test("idempotency keys are v4 UUIDs the backend accepts, also without crypto.randomUUID", () => {
+    const original = crypto.randomUUID;
+    const v4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    try {
+      // @ts-expect-error simulating a non-secure context, where randomUUID is missing
+      crypto.randomUUID = undefined;
+      const keys = new Set(Array.from({ length: 50 }, () => newIdempotencyKey()));
+      expect(keys.size).toBe(50);
+      for (const key of keys) expect(key).toMatch(v4);
+    } finally {
+      crypto.randomUUID = original;
+    }
+    expect(newIdempotencyKey()).toMatch(v4);
+  });
+
+  test("the table number goes only when the order comes from a table", () => {
+    const lines = [buildLine(coffee, {}, 1, "")];
+    expect(toOrderRequest("sf", lines, 12).tableNumber).toBe(12);
+    expect("tableNumber" in toOrderRequest("sf", lines, null)).toBe(false);
+    expect("tableNumber" in toOrderRequest("sf", lines)).toBe(false);
   });
 });
 
