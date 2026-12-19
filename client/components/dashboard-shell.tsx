@@ -1,18 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Building2, ChevronDown, ChevronLeft, Menu, X } from "lucide-react";
-import { selectStorefront } from "@/app/d/sign-in/actions";
+import { Building2, ChevronDown, ChevronLeft } from "lucide-react";
 import type { StorefrontSummary } from "@/lib/types/point-program";
 import type { AdminUserInfo, UserRole } from "@/lib/types/user";
 import { cn } from "@/lib/helpers/utils";
 import { CARD_PALETTES, pickCardVariant } from "@/lib/helpers/color";
 import { persistSidebarCollapsed } from "@/lib/preferences/sidebar";
-import Sidebar, { getNavSections } from "./sidebar";
+import Sidebar, { filterByModules, getNavSections } from "./sidebar";
 import { UserMenu } from "./user-menu";
-import { BrandLockup, BrandMark } from "./brand";
+import { BrandMark } from "./brand";
+import { MobileBottomNav, MobileTopBar, splitMobileNav, useStorefrontSwitch } from "./dashboard-mobile-nav";
 import { GuideLayer } from "./guides/guide-layer";
 
 /** Anchos del `aside` de escritorio. El riel contraído deja 2.5rem útiles (la caja del icono). */
@@ -30,6 +29,10 @@ type DashboardShellProps = {
   defaultCollapsed?: boolean;
   /** Open redemptions of the organization, shown on the "Validación de canjes" item; `null` when it couldn't be read. */
   pendingExchangesCount?: number | null;
+  /** Shows the points/loyalty module's links in the sidebar. */
+  showPointsModule: boolean;
+  /** Shows the digital menu module's links in the sidebar. */
+  showMenuModule: boolean;
   children: React.ReactNode;
 };
 
@@ -81,10 +84,8 @@ type StorefrontSwitcherProps = Pick<DashboardShellProps, "storefronts" | "active
 };
 
 function StorefrontSwitcher({ storefronts, activeStorefrontId, collapsed = false, onExpand }: StorefrontSwitcherProps) {
-  const router = useRouter();
-  const [switching, setSwitching] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [error, setError] = useState("");
+  const { switching, error, switchTo } = useStorefrontSwitch(activeStorefrontId);
   const switcherRef = useRef<HTMLDivElement>(null);
   const active = storefronts.find((storefront) => storefront.id === activeStorefrontId);
 
@@ -106,24 +107,7 @@ function StorefrontSwitcher({ storefronts, activeStorefrontId, collapsed = false
     };
   }, [isOpen]);
 
-  async function handleSwitch(storefrontId: string) {
-    if (storefrontId === activeStorefrontId) return;
-    setSwitching(true);
-    setError("");
-    try {
-      const result = await selectStorefront(storefrontId);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setIsOpen(false);
-      router.push(`/d/${storefrontId}/inicio`);
-    } catch {
-      setError("No pudimos cambiar de local. Intentá de nuevo.");
-    } finally {
-      setSwitching(false);
-    }
-  }
+  const handleSwitch = (storefrontId: string) => switchTo(storefrontId, () => setIsOpen(false));
 
   if (collapsed) {
     return (
@@ -204,8 +188,10 @@ export function DashboardShell({
   activeColor,
   defaultCollapsed = false,
   pendingExchangesCount = null,
+  showPointsModule,
+  showMenuModule,
 }: DashboardShellProps) {
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   // El valor inicial viene del servidor, así que el primer render del cliente ya
   // coincide con el HTML: no hay mismatch de hidratación ni animación de arranque.
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -217,6 +203,7 @@ export function DashboardShell({
 
   const sections = getNavSections(role);
   const badges = pendingExchangesCount ? { redemptions: pendingExchangesCount } : undefined;
+  const mobileNav = splitMobileNav(filterByModules(sections, { points: showPointsModule, menu: showMenuModule }));
 
   const toggleCollapsed = useCallback(() => {
     const next = !collapsed;
@@ -228,11 +215,11 @@ export function DashboardShell({
   const fade = reduceMotion ? { duration: 0 } : { duration: 0.15, ease: [0.4, 0, 0.2, 1] as const };
 
   useEffect(() => {
-    if (!isDrawerOpen) return;
+    if (!isMoreOpen) return;
 
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsDrawerOpen(false);
+      if (event.key === "Escape") setIsMoreOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
 
@@ -240,7 +227,7 @@ export function DashboardShell({
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isDrawerOpen]);
+  }, [isMoreOpen]);
 
   return (
     <div className="flex h-svh flex-col lg:flex-row" style={primaryStyle}>
@@ -286,7 +273,7 @@ export function DashboardShell({
           </AnimatePresence>
 
           <NavScroller>
-            <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => {}} collapsed={collapsed} />
+            <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => {}} collapsed={collapsed} showPoints={showPointsModule} showMenu={showMenuModule} />
           </NavScroller>
 
           <div className={cn("mt-auto flex items-center", collapsed && "justify-center")}>
@@ -325,62 +312,33 @@ export function DashboardShell({
         </button>
       </motion.aside>
 
-      {/* Header mobile */}
-      <header className="flex items-center justify-between border-b border-border bg-card px-4 py-3 lg:hidden">
-        <BrandLockup />
-        <button
-          type="button"
-          onClick={() => setIsDrawerOpen(true)}
-          aria-label="Abrir menú de navegación"
-          aria-expanded={isDrawerOpen}
-          className="rounded-lg p-2 text-foreground transition-colors hover:bg-foreground/10"
-        >
-          <Menu className="size-5" />
-        </button>
-      </header>
-
-      {/* Backdrop del drawer */}
-      <div
-        onClick={() => setIsDrawerOpen(false)}
-        aria-hidden={!isDrawerOpen}
-        className={cn(
-          "fixed inset-0 z-50 bg-foreground/40 transition-opacity duration-300 motion-reduce:transition-none lg:hidden",
-          isDrawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-      />
-
-      {/* Drawer mobile */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Menú de navegación"
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[80%] flex-col gap-4 bg-card p-4 transition-transform duration-300 motion-reduce:transition-none lg:hidden",
-          isDrawerOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="flex items-center justify-between">
-          <BrandLockup />
-          <button
-            type="button"
-            onClick={() => setIsDrawerOpen(false)}
-            aria-label="Cerrar menú de navegación"
-            className="rounded-lg p-2 text-foreground transition-colors hover:bg-foreground/10"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-        <StorefrontSwitcher storefronts={storefronts} activeStorefrontId={activeStorefrontId} />
-        <NavScroller>
-          <Sidebar orgId={orgId} sections={sections} badges={badges} onNavigate={() => setIsDrawerOpen(false)} />
-        </NavScroller>
-        <div className="mt-auto">
-          <UserMenu slug={orgId} user={currentUser} />
-        </div>
-      </div>
+      {/* Mobile header: profile on the left; storefront switcher and settings on the right. */}
+      <MobileTopBar slug={orgId} user={currentUser} storefronts={storefronts} activeStorefrontId={activeStorefrontId} />
 
       {/* Contenido */}
       <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
+
+      {/* Mobile bottom navigation; "Más" opens the remaining sections and the account controls. */}
+      <MobileBottomNav
+        slug={orgId}
+        primary={mobileNav.primary}
+        overflow={mobileNav.overflow}
+        badges={badges}
+        moreOpen={isMoreOpen}
+        onMoreOpenChange={setIsMoreOpen}
+      >
+        <NavScroller>
+          <Sidebar
+            orgId={orgId}
+            sections={mobileNav.overflow}
+            badges={badges}
+            onNavigate={() => setIsMoreOpen(false)}
+            showPoints={showPointsModule}
+            showMenu={showMenuModule}
+          />
+        </NavScroller>
+        <UserMenu slug={orgId} user={currentUser} />
+      </MobileBottomNav>
 
       {/* Guías y consejos del panel: dentro del shell para heredar el color del local. */}
       <GuideLayer role={role} color={color} />

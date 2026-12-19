@@ -12,7 +12,11 @@ export function CustomerHeader({ authenticated = true }: { authenticated?: boole
   return (
     <header className="relative z-10 mx-auto mb-6.5 flex w-full max-w-107.5 items-center justify-between px-5 pt-6">
       {authenticated ? (
-        <div className="flex items-center gap-2.5" data-tour="customer-header">
+        <Link
+          href="/b/perfil"
+          data-tour="customer-header"
+          className="-m-1.5 flex items-center gap-2.5 rounded-2xl p-1.5 transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+        >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
             {user?.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -24,8 +28,9 @@ export function CustomerHeader({ authenticated = true }: { authenticated?: boole
           <div>
             <span className="mb-1 block text-[10px] font-bold tracking-[0.08em] text-foreground/80 uppercase">Buen día</span>
             <strong className="block text-sm tracking-[-0.2px] text-foreground">{user?.name ?? "Tu cuenta"}</strong>
+            <span className="sr-only">Ver mi perfil</span>
           </div>
-        </div>
+        </Link>
       ) : (
         <BrandLockup size="sm" />
       )}

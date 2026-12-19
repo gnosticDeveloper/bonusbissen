@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import { GUIDE_ROOT_ID, findGuideTarget, waitForSettle } from "@/lib/guides/dom";
 import { guideKey, markSeen, readSeen } from "@/lib/guides/storage";
+import { planTour } from "@/lib/guides/plan";
 import { useGuideReplay } from "@/lib/guides/store";
 import { appliesToRole, type GuideTip as Tip } from "@/lib/guides/types";
 import { findViewGuide } from "@/lib/guides/views";
@@ -58,21 +59,21 @@ export function GuideLayer({ role, color }: GuideLayerProps) {
         // Turned off in Configuración: only a guide asked for from Ayuda shows.
         if (!replaying && !readGuidesEnabled()) return;
 
-        const seen = readSeen("steps");
-        const steps = view.steps.filter((step) => appliesToRole(step, role));
-        const seenBefore = steps.some((step) => seen.has(guideKey(view.id, step.id)));
-        const pending = steps.filter(
-          // A step whose target isn't on screen stays unseen and waits for a visit where it is.
-          (step) => (replaying || !seen.has(guideKey(view.id, step.id))) && (!step.target || findGuideTarget(step.target)),
-        );
+        const plan = planTour({
+          viewId: view.id,
+          steps: view.steps.filter((step) => appliesToRole(step, role)),
+          seen: readSeen("steps"),
+          replaying,
+          isOnScreen: (target) => Boolean(findGuideTarget(target)),
+        });
 
-        if (pending.length === 0) {
+        if (!plan) {
           setTipsFor(view.id);
           return;
         }
-        const mode: TourMode = replaying ? "replay" : seenBefore ? "update" : "first";
-        // Only steps declared as added later read "Nuevo"; others may just have had no target on an earlier visit.
-        setTour({ viewId: view.id, mode, steps: pending.map((step) => ({ ...step, isNew: mode === "update" && Boolean(step.addedOn) })) });
+        // The other version of a split explanation (onboarding vs. "what's new") must never show after this one.
+        if (plan.skippedKeys.length > 0) markSeen("steps", plan.skippedKeys);
+        setTour({ viewId: view.id, mode: plan.mode, steps: plan.steps });
       })
       .catch(() => {});
     return () => controller.abort();

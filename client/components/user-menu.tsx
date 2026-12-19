@@ -13,7 +13,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 /** Decorative: the surrounding link already names the user. Falls back to the initial. */
-function AvatarContent({ avatarUrl, displayName }: { avatarUrl?: string | null; displayName: string }) {
+export function AvatarContent({ avatarUrl, displayName }: { avatarUrl?: string | null; displayName: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- image optimization is disabled in next.config.ts
   if (avatarUrl) return <img src={avatarUrl} alt="" className="size-full object-cover" />;
   return <>{displayName.charAt(0).toUpperCase()}</>;

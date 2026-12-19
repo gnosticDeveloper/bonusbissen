@@ -158,7 +158,26 @@ export interface Billing {
   cycle: "monthly";
   subscriptionStatus: "pending" | "authorized" | "paused" | "cancelled" | "finished" | null;
   nextInvoiceDueAt: string | null;
+  /** Set once the plan is cancelled: access lasts until the end of the period already paid. */
+  subscriptionEndsAt: string | null;
   invoices: BillingInvoice[];
+}
+
+/** A plan the organization can move to. The demo shows no prices, so `tier` orders them instead. */
+export interface BillingPlan {
+  id: string;
+  name: string;
+  tier: number;
+}
+
+/** What the billing page reads about the organization (the production `BillingOrganization`, minus prices). */
+export interface BillingOrganization {
+  name: string;
+  billingPlanName: string | null;
+  billingCycle: string | null;
+  mercadoPagoSubscriptionStatus: Billing["subscriptionStatus"];
+  nextInvoiceDueAt: string | null;
+  subscriptionEndsAt: string | null;
 }
 
 /* ---------- audit ---------- */

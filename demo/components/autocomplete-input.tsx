@@ -27,6 +27,19 @@ export interface AutocompleteProps<T> {
   minQueryLength?: number;
   debounceMs?: number;
   showPicture?: boolean;
+  /** Deshabilita la búsqueda (ej.: un campo que depende de otro todavía vacío). */
+  disabled?: boolean;
+  /** id(s) de textos de ayuda para el aria-describedby del input. */
+  describedBy?: string;
+  /** Avisa cada cambio del texto buscado, para mostrar ayudas según lo escrito. */
+  onQueryChange?: (query: string) => void;
+  /**
+   * Clases para la caja visible del campo: el input mientras se busca y la ficha
+   * del elemento elegido. Se combinan con `cn`, así el padre puede pisar alto,
+   * padding y bordes (ej.: `h-10 rounded-lg py-0` para alinearlo con un `Input`).
+   * El espacio del ícono de búsqueda se conserva siempre.
+   */
+  className?: string;
 }
 
 function getDisplayValue<T>(item: T, key?: keyof T): string {
@@ -73,6 +86,10 @@ export function Autocomplete<T>({
   minQueryLength = DEFAULT_MIN_QUERY_LENGTH,
   debounceMs = DEFAULT_DEBOUNCE_MS,
   showPicture = true,
+  disabled = false,
+  describedBy,
+  onQueryChange,
+  className,
 }: AutocompleteProps<T>) {
   const [primaryKey, secondaryKey] = displayKeys;
 
@@ -115,6 +132,7 @@ export function Autocomplete<T>({
 
   function handleQueryChange(value: string) {
     setQuery(value);
+    onQueryChange?.(value);
     setOpen(true);
     setActiveIndex(0);
 
@@ -131,6 +149,7 @@ export function Autocomplete<T>({
   function choose(item: T) {
     onSelect(item);
     setQuery("");
+    onQueryChange?.("");
     setMatches([]);
     setOpen(false);
   }
@@ -140,7 +159,7 @@ export function Autocomplete<T>({
     const secondary = getDisplayValue(selected, secondaryKey);
 
     return (
-      <div className="flex min-w-0 w-full items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3">
+      <div className={cn("flex min-w-0 w-full items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3", className)}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {showPicture ? (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-foreground">
@@ -171,10 +190,13 @@ export function Autocomplete<T>({
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground/80" aria-hidden="true" />
         <Input
-          className="pl-9 text-base text-foreground placeholder:text-foreground/70"
+          // `pl-9` goes last so a parent's padding never slides text under the search icon.
+          className={cn("text-base text-foreground placeholder:text-foreground/70", className, "pl-9")}
           id={inputId}
           placeholder={placeholder}
           value={query}
+          disabled={disabled}
+          aria-describedby={describedBy}
           role="combobox"
           aria-expanded={showDropdown && matches.length > 0}
           aria-autocomplete="list"

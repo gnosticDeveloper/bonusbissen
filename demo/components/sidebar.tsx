@@ -63,7 +63,7 @@ const STOREFRONT_NAV: NavItem[] = [
 /** Rutas de organización (grupo `(admin-only)`): configuración y administración global. */
 const ORGANIZATION_NAV: NavItem[] = [
   { id: "organization", label: "Mi negocio", icon: Building2, roles: [UserRole.ADMIN], url: "/mi-negocio", available: true, show: true } as const,
-  { id: "billing", label: "Facturación", icon: ReceiptText, roles: [UserRole.ADMIN], url: "/facturacion", available: true, show: true } as const,
+  { id: "billing", label: "Plan y facturación", icon: ReceiptText, roles: [UserRole.ADMIN], url: "/facturacion", available: true, show: true } as const,
   { id: "employees", label: "Empleados", icon: Users, roles: [UserRole.ADMIN], url: "/empleados", available: true, show: true } as const,
   { id: "gallery", label: "Galeria", icon: Images, roles: [UserRole.ADMIN], url: "#", available: false, show: false } as const,
   { id: "audit", label: "Auditoría", icon: ShieldAlert, roles: [UserRole.ADMIN], url: "/auditoria", available: true, show: true } as const,

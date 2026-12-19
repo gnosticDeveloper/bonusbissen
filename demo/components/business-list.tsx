@@ -4,6 +4,7 @@ import type { Business } from "@/lib/demo/actions";
 import { RewardCard } from "./reward-card";
 import { Carousel } from "./carousel";
 import { formatNumber } from "@/lib/helpers/format";
+import { rewardHref } from "@/lib/helpers/reward-link";
 
 interface BusinessListProps {
   businesses: Business[];
@@ -30,6 +31,7 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
     <section className="grid gap-7">
       {businesses.map((storefront, index) => {
         const logoUrl = storefront.orgLogoUrl;
+        const isMember = storefront.member;
         return (
           <article key={storefront.id} className="overflow-hidden border-b border-border bg-background pb-7" data-tour={index === 0 ? "business-card" : undefined}>
             <header className="flex items-center gap-3 px-5 pb-3">
@@ -55,18 +57,31 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
               </div>
 
               <Link
-                href={`/s/afiliarse?local=${encodeURIComponent(storefront.id)}`}
+                href={`/s/${isMember ? "inicio" : "afiliarse"}?local=${encodeURIComponent(storefront.id)}`}
                 className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:text-foreground"
                 data-tour={index === 0 ? "business-join" : undefined}
               >
-                Unirse
+                {isMember ? "Ver tienda" : "Unirse"}
               </Link>
             </header>
 
             <div data-tour={index === 0 ? "rewards-carousel" : undefined}>
               <Carousel
                 items={storefront.rewards}
-                renderItem={(reward) => <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />}
+                renderItem={(reward) => (
+                  <Link
+                    href={rewardHref(storefront.id, reward.id, isMember)}
+                    draggable={false}
+                    aria-label={
+                      isMember
+                        ? `Canjear ${reward.title} en ${storefront.orgName}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}`
+                        : `${reward.title}, ${formatNumber(reward.costPoints)} ${storefront.pointLabel}. Sumate a ${storefront.orgName} para canjearla`
+                    }
+                    className="block outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground/70"
+                  >
+                    <RewardCard reward={reward} pointsLabel={storefront.pointLabel} color={storefront.color} />
+                  </Link>
+                )}
               />
             </div>
 
@@ -75,9 +90,14 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
 
               <div className="mt-3 flex items-center justify-between gap-3 text-[11px]">
                 <span className="truncate text-foreground/80">{storefront.category}</span>
-                <strong className="shrink-0 font-semibold text-foreground underline decoration-primary underline-offset-2">
-                  {formatNumber(storefront.points)} {storefront.pointLabel}
-                </strong>
+                {isMember && (
+                  <span className="shrink-0 text-foreground/80">
+                    Tu saldo:{" "}
+                    <strong className="font-semibold text-foreground">
+                      {formatNumber(storefront.points)} {storefront.pointLabel}
+                    </strong>
+                  </span>
+                )}
               </div>
             </div>
           </article>

@@ -462,12 +462,10 @@ export function Onboarding({ initial, progressStore, recoverAccount = false }: {
                     <Field label="Rubro (opcional)" htmlFor="category">
                       <Input id="category" name="category" maxLength={80} placeholder="Cafetería" />
                     </Field>
-                    <Field label="Horario (opcional)" htmlFor="hours">
-                      <Input id="hours" name="hours" maxLength={255} placeholder="Lun a sáb de 9 a 18" />
-                    </Field>
                     <Field label="Descripción (opcional)" htmlFor="description">
                       <Textarea id="description" name="description" maxLength={2000} />
                     </Field>
+                    <p className="text-xs text-foreground/80">Los horarios de atención los cargás después, desde Mi negocio.</p>
                   </>,
                   "Crear sucursal",
                 )

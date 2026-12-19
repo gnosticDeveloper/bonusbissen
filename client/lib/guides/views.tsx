@@ -1,4 +1,4 @@
-import { Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound } from "lucide-react";
+import { Armchair, Award, Building2, Coins, Home, QrCode, ReceiptText, ShieldAlert, UserRoundGroup, UsersRound, UtensilsCrossed } from "lucide-react";
 import { Term } from "@/components/guides/guide-term";
 import { OVERDUE_AFTER_DAYS } from "@/lib/helpers/dashboard";
 import { UserRole } from "@/lib/types/user";
@@ -279,6 +279,184 @@ export const VIEW_GUIDES: ViewGuide[] = [
     ],
   },
   {
+    id: "menu",
+    path: "/menu",
+    title: "Menú digital",
+    summary: "Cómo armar el menú que tus clientes ven desde el celular y mantenerlo al día.",
+    icon: UtensilsCrossed,
+    roles: BOTH,
+    steps: [
+      {
+        id: "sections",
+        target: "menu-sections",
+        title: "Secciones y categorías",
+        body: (
+          <>
+            <p>
+              El menú se ordena en <strong>secciones</strong>, como Comidas o Bebidas, y cada sección tiene <strong>categorías</strong>, como Pizzas o
+              Postres.
+            </p>
+            <p>Tocá una categoría para ver sus platos. El número al lado de cada una te dice cuántos platos tiene.</p>
+          </>
+        ),
+      },
+      {
+        id: "build",
+        target: "menu-build",
+        title: "Armalo en orden",
+        roles: ADMIN,
+        body: (
+          <>
+            <p>Primero creá una sección, después sus categorías y por último los platos de cada categoría.</p>
+            <p>Con el botón de los tres puntos de cada sección le cambiás el nombre, le sumás una categoría o la eliminás.</p>
+          </>
+        ),
+      },
+      {
+        id: "items",
+        target: "menu-items",
+        title: "Los platos de la categoría",
+        body: (context) =>
+          context.role === UserRole.ADMIN ? (
+            <>
+              <p>
+                Acá ves cada plato con su precio y su disponibilidad. Con <strong>Agregar plato</strong> o <strong>Editar</strong> cargás el nombre, el
+                precio, la descripción y las <Term id="opciones-plato">opciones</Term> que puede elegir el cliente.
+              </p>
+              <p>
+                Si un plato se agota, tocá <strong>Disponible</strong> para marcarlo como no disponible: deja de verse en el menú hasta que lo vuelvas a
+                activar.
+              </p>
+            </>
+          ) : (
+            <p>
+              Acá ves cada plato con su precio, sus <Term id="opciones-plato">opciones</Term> y si está disponible. Los platos no disponibles no se
+              muestran a los clientes.
+            </p>
+          ),
+      },
+      {
+        id: "preview",
+        target: "menu-preview",
+        title: "Miralo como tus clientes",
+        body: <p>Abrí el menú tal como lo ven tus clientes en el celular, con el color de este local y solo con lo que está disponible.</p>,
+      },
+      {
+        id: "copy",
+        target: "menu-copy",
+        title: "Usalo en otro local",
+        roles: ADMIN,
+        body: (
+          <p>
+            Si tenés más de un local, copiá este menú completo a otro con un solo paso. Solo se puede copiar a un local cuyo menú todavía esté vacío.
+          </p>
+        ),
+      },
+      {
+        id: "read-only",
+        title: "Para consultar",
+        roles: [UserRole.CASHIER],
+        body: <p>Podés ver el menú para responder las consultas de los clientes. Si hay que cambiar algo, avisale a un administrador.</p>,
+      },
+    ],
+    tips: [
+      {
+        id: "availability",
+        target: "menu-availability",
+        roles: ADMIN,
+        body: <p>Tocá acá para marcar el plato como disponible o no disponible. El cambio se ve enseguida en el menú de tus clientes.</p>,
+      },
+      {
+        id: "help",
+        target: "menu-help",
+        body: <p>Tocá los «?» o pasá el mouse por encima para ver una explicación rápida de cada parte del menú.</p>,
+      },
+    ],
+  },
+  {
+    id: "tables",
+    path: "/mesas",
+    title: "Mesas",
+    summary: "Cómo cargar las mesas del local, descargar el QR de cada una y ver cuáles tienen pedidos pendientes.",
+    icon: Armchair,
+    roles: BOTH,
+    steps: [
+      {
+        id: "list",
+        target: "tables-list",
+        title: "Las mesas de este local",
+        body: (
+          <>
+            <p>
+              Cada tarjeta es una mesa, ordenadas por número. El número grande es el que lleva su <Term id="qr">código QR</Term> y el que queda
+              registrado en cada pedido hecho desde esa mesa.
+            </p>
+            <p>Las mesas son de cada local: si cambiás de local en el panel, ves las de ese otro local.</p>
+          </>
+        ),
+      },
+      {
+        id: "create",
+        target: "create-table",
+        title: "Sumá tus mesas",
+        roles: ADMIN,
+        body: (
+          <p>
+            Elegí un número que no se repita en este local, un nombre para ubicarla, como «Terraza 2», y si querés una nota que solo ve tu equipo. Para
+            cambiar algo después, tocá <strong>Editar</strong> en la tarjeta.
+          </p>
+        ),
+      },
+      {
+        id: "read-only",
+        title: "Para consultar",
+        roles: [UserRole.CASHIER],
+        body: <p>Podés ver las mesas y descargar sus códigos QR. Si hay que crear o cambiar una mesa, avisale a un administrador.</p>,
+      },
+      {
+        id: "qr",
+        target: "table-qr",
+        title: "Un QR por mesa",
+        body: (
+          <>
+            <p>
+              Descargalo e imprimilo para ponerlo sobre la mesa. El cliente lo escanea, abre el menú digital y su pedido queda asociado al número de esa
+              mesa.
+            </p>
+            <p>
+              Elegí <Term id="formatos-imagen">PNG o SVG</Term> según dónde lo vayas a imprimir. Si le cambiás el número a una mesa, volvé a imprimir su QR.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "pending",
+        target: "table-pending",
+        title: "Mesas con pedidos pendientes",
+        body: (
+          <p>
+            Cuando una mesa tiene <Term id="pedido-pendiente">pedidos pendientes</Term>, lo ves en su tarjeta con la cantidad. Tocá la etiqueta para ver
+            esos pedidos.
+          </p>
+        ),
+      },
+      HELP_BUTTON_STEP("help"),
+    ],
+    tips: [
+      {
+        id: "edit",
+        target: "table-edit",
+        roles: ADMIN,
+        body: <p>Desde acá cambiás el número, el nombre o la nota de la mesa. Por ahora las mesas no se pueden eliminar.</p>,
+      },
+      {
+        id: "note",
+        target: "table-note",
+        body: <p>Esta nota es solo para tu equipo: los clientes no la ven.</p>,
+      },
+    ],
+  },
+  {
     id: "customers",
     path: "/clientes",
     title: "Clientes",
@@ -384,6 +562,19 @@ export const VIEW_GUIDES: ViewGuide[] = [
     ],
     tips: [
       {
+        id: "storefront-hours",
+        target: "storefront-hours",
+        body: (
+          <>
+            <p>
+              <strong>Nuevo:</strong> los horarios ahora se cargan por día, con varios turnos, feriados y fechas especiales. Abrilos desde este menú, en{" "}
+              <strong>Horarios</strong>.
+            </p>
+            <p>Revisá cada local: en los feriados figuran cerrados, salvo que indiques lo contrario.</p>
+          </>
+        ),
+      },
+      {
         id: "preview",
         target: "org-preview",
         body: <p>Mirá cómo ven tu negocio tus clientes desde el celular.</p>,
@@ -477,10 +668,14 @@ export const VIEW_GUIDES: ViewGuide[] = [
       {
         id: "filters",
         target: "audit-filters",
+        device: "desktop",
         title: "Quién hizo qué, y cuándo",
         body: (
           <>
-            <p>Cada operación del negocio queda registrada: puntos, correcciones, canjes, altas de personal y cierres de sesión.</p>
+            <p>
+              Cada operación del negocio queda registrada: puntos, compras online, canjes, cambios en tu equipo, en las cuentas y en los programas, y
+              cierres de sesión.
+            </p>
             <p>Para empezar, elegí al menos un filtro: quién hizo la operación, a quién afectó o qué tipo de operación fue.</p>
           </>
         ),
@@ -488,6 +683,7 @@ export const VIEW_GUIDES: ViewGuide[] = [
       {
         id: "records",
         target: "audit-records",
+        device: "desktop",
         title: "Los resultados",
         body: (
           <p>
@@ -496,9 +692,97 @@ export const VIEW_GUIDES: ViewGuide[] = [
           </p>
         ),
       },
+      // Mobile layout (below `lg`), onboarding version: for people who never went through this tour.
+      {
+        id: "mobile-filters",
+        target: "audit-filter-button",
+        device: "mobile",
+        audience: "new",
+        addedOn: "2026-12-16",
+        title: "Quién hizo qué, y cuándo",
+        body: (
+          <>
+            <p>
+              Cada operación del negocio queda registrada: puntos, compras online, canjes, cambios en tu equipo, en las cuentas y en los programas, y
+              cierres de sesión.
+            </p>
+            <p>
+              Para ver registros, tocá <strong>Elegir filtros</strong> y elegí al menos uno: quién hizo la operación, a quién afectó o qué tipo de operación
+              fue. Los resultados se actualizan apenas elegís.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "mobile-results",
+        target: "audit-mobile-results",
+        device: "mobile",
+        audience: "new",
+        addedOn: "2026-12-16",
+        title: "Los resultados, en tarjetas",
+        body: (
+          <>
+            <p>
+              Aparecen acá, del más reciente al más antiguo. Cada tarjeta muestra la fecha y hora de Argentina, el tipo de operación con su color y quién la
+              hizo. Tocá una tarjeta para ver a quién afectó y el detalle: el motivo, la recompensa o el local cuando están disponibles.
+            </p>
+            <p>
+              Los filtros que elegiste quedan arriba de los resultados: tocá la <strong>×</strong> de uno para quitarlo, o <strong>Filtros</strong> para
+              cambiarlos.
+            </p>
+          </>
+        ),
+      },
+      // Mobile layout, "what's new" version: for people who already finished the tour before this redesign.
+      {
+        id: "mobile-whats-new-filters",
+        target: "audit-filter-button",
+        device: "mobile",
+        audience: "returning",
+        addedOn: "2026-12-16",
+        title: "Los filtros ahora se abren desde un botón",
+        body: (
+          <>
+            <p>Para que los resultados tengan más lugar, en el celular los filtros se eligen en un panel que abre este botón.</p>
+            <p>
+              Funcionan igual que antes: elegí al menos uno y los resultados se actualizan solos. Los filtros activos quedan a la vista arriba de los
+              resultados, y con la <strong>×</strong> quitás cada uno.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "mobile-whats-new-results",
+        target: "audit-mobile-results",
+        device: "mobile",
+        audience: "returning",
+        addedOn: "2026-12-16",
+        title: "Los resultados ahora son tarjetas",
+        body: (
+          <p>
+            Ya no hace falta desplazarse de costado: cada tarjeta muestra la fecha y hora, el tipo de operación con su color y quién la hizo. Tocala para ver
+            a quién afectó y el detalle.
+          </p>
+        ),
+      },
       HELP_BUTTON_STEP("help"),
     ],
-    tips: [],
+    tips: [
+      {
+        id: "mobile-expand-card",
+        target: "audit-card",
+        body: <p>Tocá una tarjeta para ver quién hizo la operación, a quién afectó y el detalle. Volvé a tocarla para cerrarla.</p>,
+      },
+      {
+        id: "mobile-active-filters",
+        target: "audit-active-filters",
+        body: (
+          <p>
+            Estos son tus filtros activos. Tocá la <strong>×</strong> de uno para quitarlo, o <strong>Filtros</strong> para cambiarlos.
+          </p>
+        ),
+      },
+    ],
   },
 ];
 

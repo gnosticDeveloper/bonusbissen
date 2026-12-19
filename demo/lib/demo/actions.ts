@@ -34,6 +34,8 @@ import {
   type ActionResult,
   type AuditRecord,
   type AuditUser,
+  type BillingOrganization,
+  type BillingPlan,
   type CustomerOption,
   type DemoState,
   type Exchange,
@@ -47,6 +49,7 @@ import {
   type Transaction,
 } from "./types";
 import { formatDate, formatDateTime } from "@/lib/helpers/format";
+import { PASSWORD_PATTERN, PASSWORD_RULES_SUMMARY } from "@/lib/helpers/password";
 
 /* ---------- plumbing ---------- */
 
@@ -173,7 +176,7 @@ export async function customerSignUp(input: { name: string; username: string; em
   if (name.length < 2) return fail("Ingresá tu nombre público.");
   if (!/^[a-z0-9._]{3,30}$/.test(username)) return fail("El nombre de usuario debe tener entre 3 y 30 caracteres: letras, números, punto o guion bajo.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Ingresá un correo electrónico válido.");
-  if (input.password.length < 8) return fail("La contraseña debe tener al menos 8 caracteres.");
+  if (!PASSWORD_PATTERN.test(input.password)) return fail(PASSWORD_RULES_SUMMARY);
   const state = getState();
   if (state.customers.some((c) => c.username === username) || state.staff.some((s) => s.username === username)) return fail("Ese nombre de usuario ya está en uso.", 409);
   if (state.customers.some((c) => c.email === email)) return fail("Ya existe una cuenta con ese email.", 409);
@@ -208,7 +211,7 @@ export type Membership = {
   memberSince: string;
 };
 
-export type PointsResponse = { summary: { totalPoints: number }; memberships: Membership[] };
+export type PointsResponse = { memberships: Membership[] };
 
 export async function getPoints(): Promise<ActionResult<PointsResponse>> {
   await wait();
@@ -233,7 +236,7 @@ export async function getPoints(): Promise<ActionResult<PointsResponse>> {
     });
   }
   memberships.sort((a, b) => b.points - a.points);
-  return ok({ summary: { totalPoints: memberships.reduce((sum, m) => sum + Math.max(0, m.points), 0) }, memberships });
+  return ok({ memberships });
 }
 
 export async function getLocations(): Promise<ActionResult<{ id: string; name: string }[]>> {
@@ -1418,19 +1421,62 @@ export async function updateStaffPassword(input: { currentPassword: string; newP
 /* Billing                                                             */
 /* ================================================================== */
 
+/** Plans offered by the demo, cheapest first. Prices are left out on purpose: they are not the real ones. */
+export const DEMO_BILLING_PLANS: BillingPlan[] = [
+  { id: "plan-inicial", name: "Plan Inicial", tier: 1 },
+  { id: "plan-negocio", name: "Plan Negocio", tier: 2 },
+  { id: "plan-cadena", name: "Plan Cadena", tier: 3 },
+];
+
+function billingOrganization(state: DemoState, orgName: string): BillingOrganization {
+  return {
+    name: orgName,
+    billingPlanName: state.billing.planName,
+    billingCycle: state.billing.cycle,
+    mercadoPagoSubscriptionStatus: state.billing.subscriptionStatus,
+    nextInvoiceDueAt: state.billing.nextInvoiceDueAt,
+    subscriptionEndsAt: state.billing.subscriptionEndsAt ?? null,
+  };
+}
+
 export async function getDashboardBilling() {
   await wait(500);
   const state = getState();
   const { error, ctx } = requireAdmin(state);
-  if (error) return { organization: error, invoices: error };
+  if (error) return { organization: error, invoices: error, plans: error };
   return {
-    organization: ok({
-      name: ctx.org.name,
-      billingPlanName: state.billing.planName,
-      billingCycle: state.billing.cycle,
-      mercadoPagoSubscriptionStatus: state.billing.subscriptionStatus,
-      nextInvoiceDueAt: state.billing.nextInvoiceDueAt,
-    }),
+    organization: ok(billingOrganization(state, ctx.org.name)),
     invoices: ok(state.billing.invoices),
+    plans: ok(DEMO_BILLING_PLANS),
   };
+}
+
+export async function upgradeBillingPlan(planId: string): Promise<ActionResult<BillingOrganization>> {
+  await wait(700);
+  const state = getState();
+  const { error, ctx } = requireAdmin(state);
+  if (error) return error;
+  const plan = DEMO_BILLING_PLANS.find((item) => item.id === planId);
+  if (!plan) return fail("Ese plan ya no está disponible.", 404);
+  if (state.billing.subscriptionStatus !== "authorized" || state.billing.subscriptionEndsAt) {
+    return fail("Para mejorar el plan necesitás tener los cobros autorizados en Mercado Pago.", 409);
+  }
+  updateState((draft) => {
+    draft.billing.planName = plan.name;
+  });
+  return ok(billingOrganization(getState(), ctx.org.name));
+}
+
+export async function cancelBillingSubscription(): Promise<ActionResult<BillingOrganization>> {
+  await wait(700);
+  const state = getState();
+  const { error, ctx } = requireAdmin(state);
+  if (error) return error;
+  if (state.billing.subscriptionEndsAt) return fail("El plan ya está cancelado.", 409);
+  updateState((draft) => {
+    draft.billing.subscriptionStatus = "cancelled";
+    // Access lasts until the pending invoice's period ends.
+    draft.billing.subscriptionEndsAt = draft.billing.nextInvoiceDueAt ?? new Date().toISOString();
+  });
+  return ok(billingOrganization(getState(), ctx.org.name));
 }

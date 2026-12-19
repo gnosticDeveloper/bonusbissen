@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserRoundGroup } from "lucide-react";
+import { ChevronDown, UserRoundGroup } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,8 @@ import type { StaffMember, StaffRole } from "@/lib/types/staff";
 import { UserRole } from "@/lib/types/user";
 import { getOrganizationStorefronts, getStaff } from "./actions";
 import { AddCashierButton } from "./add-cashier";
-import { RemoveStaffMemberButton } from "./remove-staff-member";
+import { RemoveStaffMemberButton, StaffMemberActionsMenu } from "./remove-staff-member";
+import { StorefrontFilterSelect } from "./storefront-filter-select";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -108,14 +109,31 @@ export default async function EmployeesPage({ params, searchParams }: PageProps)
       </div>
 
       {filterOptions.size > 1 ? (
-        <nav aria-label="Filtrar por local" data-guide="staff-filter">
-          <ul className="flex flex-wrap gap-2">
-            {filterLink(null, "Todos los locales", members.length)}
-            {[...filterOptions].map(([id, name]) =>
-              filterLink(id, `${name}${id === session.sf ? " (este local)" : ""}`, countIn(id)),
-            )}
-          </ul>
-        </nav>
+        <>
+          {/* Mobile: a select, so long storefront names never push past the screen edge. */}
+          <div className="md:hidden">
+            <StorefrontFilterSelect
+              value={filter ?? ""}
+              options={[
+                { value: "", label: `Todos los locales (${formatNumber(members.length)})`, href: base },
+                ...[...filterOptions].map(([id, name]) => ({
+                  value: id,
+                  label: `${name}${id === session.sf ? " (este local)" : ""} (${formatNumber(countIn(id))})`,
+                  href: `${base}?local=${encodeURIComponent(id)}`,
+                })),
+              ]}
+            />
+          </div>
+
+          <nav aria-label="Filtrar por local" data-guide="staff-filter" className="hidden md:block">
+            <ul className="flex flex-wrap gap-2">
+              {filterLink(null, "Todos los locales", members.length)}
+              {[...filterOptions].map(([id, name]) =>
+                filterLink(id, `${name}${id === session.sf ? " (este local)" : ""}`, countIn(id)),
+              )}
+            </ul>
+          </nav>
+        </>
       ) : null}
 
       {visible.length === 0 ? (
@@ -126,7 +144,24 @@ export default async function EmployeesPage({ params, searchParams }: PageProps)
         />
       ) : (
         <>
-          <div className="overflow-hidden rounded-3xl border border-border bg-card" data-guide="staff-table">
+          {/* Mobile: one collapsible card per person, so nothing clips or scrolls sideways. */}
+          <ul
+            className="flex flex-col gap-2 md:hidden"
+            data-guide="staff-table"
+            aria-label={`Empleados del negocio${filter ? ` que trabajan en ${filterOptions.get(filter)}` : ""}`}
+          >
+            {visible.map((member) => (
+              <StaffCard
+                key={member.id}
+                member={member}
+                isSelf={member.userId === session.sub}
+                currentStorefrontId={session.sf}
+                inactiveStorefrontIds={inactiveStorefrontIds}
+              />
+            ))}
+          </ul>
+
+          <div className="hidden overflow-hidden rounded-3xl border border-border bg-card md:block" data-guide="staff-table">
             <div className="overflow-x-auto">
               <table className="w-full min-w-200 text-left text-sm">
                 <caption className="sr-only">
@@ -173,6 +208,82 @@ export default async function EmployeesPage({ params, searchParams }: PageProps)
         </>
       )}
     </main>
+  );
+}
+
+type StaffItemProps = {
+  member: StaffMember;
+  isSelf: boolean;
+  currentStorefrontId: string | undefined;
+  inactiveStorefrontIds: Set<string>;
+};
+
+function StaffCard({ member, isSelf, currentStorefrontId, inactiveStorefrontIds }: StaffItemProps) {
+  const roleLabel = ROLE_LABELS[member.role] ?? member.role;
+
+  return (
+    <li className="relative">
+      <details className="group rounded-2xl border border-border bg-card">
+        <summary
+          className={cn(
+            "flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden",
+            !isSelf && "pr-14",
+          )}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-foreground/80">
+              En el equipo desde <time dateTime={member.createdAt}>{formatDate(member.createdAt)}</time>
+            </span>
+            <span className="mt-0.5 block truncate text-base font-semibold leading-tight">{member.name}</span>
+            <span className="block truncate text-xs text-foreground/80">@{member.username}</span>
+            <span className="mt-2 flex flex-wrap gap-1.5">
+              <Badge tone={member.role === UserRole.ADMIN ? "success" : "neutral"} className="text-[11px]">
+                {roleLabel}
+              </Badge>
+              {isSelf ? (
+                <Badge tone="primary" className="text-[11px]">
+                  Vos
+                </Badge>
+              ) : null}
+            </span>
+          </span>
+          <ChevronDown
+            className="size-4 shrink-0 text-foreground/80 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
+        </summary>
+
+        <div className="border-t border-border px-4 pb-4 pt-3 text-sm">
+          <p className="text-xs text-foreground/80">Locales</p>
+          {member.storefronts.length === 0 ? (
+            <p className="mt-1 text-foreground/60">Sin locales asignados</p>
+          ) : (
+            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+              {member.storefronts.map((s) => (
+                <li
+                  key={s.id}
+                  className={cn(
+                    "max-w-full wrap-break-word rounded-md border px-2 py-0.5 text-xs",
+                    s.id === currentStorefrontId ? "border-primary/40 bg-primary/10" : "border-border bg-background/60",
+                  )}
+                >
+                  {s.name}
+                  {s.id === currentStorefrontId ? <span className="text-foreground/80"> · este local</span> : null}
+                  {inactiveStorefrontIds.has(s.id) ? <span className="text-foreground/80"> · desactivado</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+
+      {/* Outside the summary: a button inside it would also toggle the card. */}
+      {isSelf ? null : (
+        <div className="absolute right-2 top-2">
+          <StaffMemberActionsMenu member={{ id: member.id, name: member.name, roleLabel }} />
+        </div>
+      )}
+    </li>
   );
 }
 

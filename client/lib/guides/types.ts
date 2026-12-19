@@ -25,7 +25,24 @@ export type GuideStep = {
    * Users who already went through the tour see it marked "Nuevo"; leave it out on the original steps.
    */
   addedOn?: string;
+  /**
+   * Splits a change into two versions of the same explanation. `new`: shown to people who never
+   * went through this view's tour (and on replays from Ayuda). `returning`: the "what's new" version,
+   * shown instead to people who already finished an earlier tour of the view. Once one version is
+   * shown, the other is marked as seen so nobody gets both. Omitted means everyone.
+   */
+  audience?: "new" | "returning";
+  /**
+   * Layout the step's target only exists on, so Ayuda can say where it applies. Purely a label: the
+   * tour already skips steps whose target isn't on screen.
+   */
+  device?: "mobile" | "desktop";
 };
+
+/** Steps Ayuda lists: the onboarding version of each explanation, never the "what's new" duplicate. */
+export function isHelpStep(step: GuideStep): boolean {
+  return step.audience !== "returning";
+}
 
 /** A one-off hint anchored to an element. Shown after the view's tour, one at a time, until closed. */
 export type GuideTip = {

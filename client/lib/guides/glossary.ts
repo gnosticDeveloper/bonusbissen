@@ -66,6 +66,20 @@ export const GLOSSARY = {
       "Que esté autorizado no quiere decir que una factura ya esté pagada: eso lo ves en cada factura del historial.",
     ],
   },
+  "opciones-plato": {
+    label: "Opciones de un plato",
+    definition: [
+      "Son las elecciones que el cliente hace sobre un plato, agrupadas por tema: por ejemplo, el punto de la carne o los gustos de una docena de empanadas.",
+      "En cada grupo decidís si elegir es obligatorio u opcional y cuántas opciones puede marcar el cliente. Cada opción puede sumar un precio extra.",
+    ],
+  },
+  "pedido-pendiente": {
+    label: "Pedido pendiente",
+    definition: [
+      "Es un pedido del menú digital que el cliente ya pagó y que todavía nadie del equipo confirmó.",
+      "Los pedidos que se hacen desde el QR de una mesa guardan el número de esa mesa, para saber adónde llevarlos.",
+    ],
+  },
   cookies: {
     label: "Cookies",
     definition: [

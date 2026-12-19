@@ -61,14 +61,19 @@ export default function MainHomePage() {
           {
             target: "rewards-carousel",
             title: "Un vistazo a las recompensas",
-            body: <p>Cada negocio muestra sus recompensas en un carrusel. En el celular las podés arrastrar con el dedo, como en la app real.</p>,
+            body: (
+              <p>
+                Cada negocio muestra sus recompensas en un carrusel. En el celular las podés arrastrar con el dedo, como en la app real. Tocá una para canjearla o,
+                si todavía no sos parte del negocio, para sumarte.
+              </p>
+            ),
           },
           {
             target: "business-join",
             title: "Sumarse a un negocio",
             body: (
               <p>
-                Con <strong>Unirse</strong> te afiliás al programa de un local. Si ya sos parte, te lleva directo a su espacio con tus puntos, recompensas e
+                Con <strong>Unirse</strong> te afiliás al programa de un local. Si ya sos parte, el botón dice <strong>Ver tienda</strong> y te lleva directo a su espacio con tus puntos, recompensas e
                 historial.
               </p>
             ),

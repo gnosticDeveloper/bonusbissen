@@ -6,12 +6,10 @@ import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/helpers/utils";
 import { findGuideTarget } from "@/lib/guides/dom";
-import { renderGuideBody, type GuideContext, type GuideStep } from "@/lib/guides/types";
+import type { TourMode, TourStep } from "@/lib/guides/plan";
+import { renderGuideBody, type GuideContext } from "@/lib/guides/types";
 
-export type TourStep = GuideStep & { isNew: boolean };
-
-/** `first`: never seen. `update`: steps added after the user finished the tour. `replay`: asked for from Ayuda. */
-export type TourMode = "first" | "update" | "replay";
+export type { TourMode, TourStep };
 
 type Rect = { top: number; left: number; width: number; height: number };
 

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { formatNumber } from "@/lib/helpers/format";
 import { useUser } from "@/providers/user-provider";
 import { rewardHref } from "@/lib/helpers/reward-link";
+import { OpenStatusBadge } from "./open-status-badge";
 
 interface BusinessListProps {
   businesses: Business[];
@@ -91,6 +92,7 @@ export function BusinessList({ businesses, loading, error, emptyMessage = "Parec
             />
 
             <div className="px-5 pt-3">
+              <OpenStatusBadge status={storefront.openStatus} className="mb-2" />
               <p className="line-clamp-2 text-xs leading-5 text-foreground/80">{storefront.description}</p>
 
               <div className="mt-3 flex items-center justify-between gap-3 text-[11px]">

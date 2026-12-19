@@ -2,10 +2,13 @@ package studio.gnosticdeveloper.bonusbissen.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import org.hibernate.annotations.BatchSize;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -56,8 +59,11 @@ public class Storefront {
     @Column(length = 9)
     private String color;
 
-    @Column()
-    private String hours;
+    /** Weekly opening hours; a weekday with no entry is closed. */
+    @BatchSize(size = 50)
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "storefront_hours", joinColumns = @JoinColumn(name = "storefront_id"))
+    private List<OpeningPeriod> hours = new ArrayList<>();
 
     @Column(length = 30)
     private String phone;

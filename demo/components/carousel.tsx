@@ -82,6 +82,8 @@ function SlideDeck({ slides }: { slides: ReactNode[] }) {
   const indexRef = useRef(0);
   const widthRef = useRef(0);
   const viewportRef = useRef<HTMLDivElement>(null);
+  // Slides can hold links: a swipe that ends on one must not also follow it.
+  const draggedRef = useRef(false);
   const x = useMotionValue(0);
   const prefersReducedMotion = useReducedMotion();
   const isMobile = useSyncExternalStore(subscribeToMobile, getIsMobile, getIsMobileOnServer);
@@ -157,7 +159,19 @@ function SlideDeck({ slides }: { slides: ReactNode[] }) {
           dragConstraints={{ left: -(count - 1) * width, right: 0 }}
           dragElastic={0.18}
           dragMomentum={false}
+          onPointerDownCapture={() => {
+            draggedRef.current = false;
+          }}
+          onDragStart={() => {
+            draggedRef.current = true;
+          }}
           onDragEnd={handleDragEnd}
+          onClickCapture={(event) => {
+            if (!draggedRef.current) return;
+            draggedRef.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
           aria-live="polite"
         >
           {slides.map((content, slideIndex) => {

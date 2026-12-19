@@ -36,7 +36,12 @@ public class MercadoPagoSignatureVerifier {
     }
 
     public boolean verify(String dataId, String xRequestId, String xSignatureHeader) {
-        if ("unset".equals(webhookSecret) || dataId == null || xRequestId == null || xSignatureHeader == null) {
+        return verify(webhookSecret, dataId, xRequestId, xSignatureHeader);
+    }
+
+    /** Same check against another secret, e.g. the one of the OAuth application that handles order payments. */
+    public boolean verify(String secret, String dataId, String xRequestId, String xSignatureHeader) {
+        if ("unset".equals(secret) || dataId == null || xRequestId == null || xSignatureHeader == null) {
             return false;
         }
 
@@ -48,7 +53,7 @@ public class MercadoPagoSignatureVerifier {
         }
 
         String manifest = "id:" + dataId.toLowerCase(Locale.ROOT) + ";request-id:" + xRequestId + ";ts:" + ts + ";";
-        String computed = hmacSha256Hex(manifest, webhookSecret);
+        String computed = hmacSha256Hex(manifest, secret);
         // Constant-time, so response timing doesn't leak how much of a guess matched.
         return MessageDigest.isEqual(
             computed.getBytes(StandardCharsets.UTF_8),

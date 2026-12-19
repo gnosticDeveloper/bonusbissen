@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert, UserMinus } from "lucide-react";
+import { ActionsMenu } from "@/components/actions-menu";
 import { useModal } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 import { removeStaffMember } from "./actions";
@@ -69,5 +70,28 @@ function RemoveStaffMemberConfirm({ member }: { member: Member }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Mobile card variant: the same removal, behind a "more actions" menu. */
+export function StaffMemberActionsMenu({ member }: { member: Member }) {
+  const { open } = useModal();
+
+  return (
+    <ActionsMenu
+      label={`Acciones para ${member.name}`}
+      items={[
+        {
+          label: "Quitar del equipo",
+          icon: <UserMinus aria-hidden="true" />,
+          destructive: true,
+          onSelect: () =>
+            open(<RemoveStaffMemberConfirm member={member} />, {
+              title: "Quitar del equipo",
+              description: "La persona pierde el acceso al panel de inmediato.",
+            }),
+        },
+      ]}
+    />
   );
 }

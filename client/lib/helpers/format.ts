@@ -7,7 +7,7 @@ import { ExchangeState } from "../types/exchange";
 // once and reused. Locale and time zone are fixed, so server and client render
 // the same text.
 const LOCALE = "es-AR";
-const TIME_ZONE = "America/Argentina/Buenos_Aires";
+export const TIME_ZONE = "America/Argentina/Buenos_Aires";
 
 const numberFormatter = new Intl.NumberFormat(LOCALE);
 const dateFormatter = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE });

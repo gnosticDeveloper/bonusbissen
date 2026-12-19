@@ -16,6 +16,10 @@ const ALWAYS_PUBLIC_PATHS = ["/d/sign-in", "/verify-email", "/descubrir", "/logi
 // /s/{storefrontId}/afiliarse — pública, sin importar sesión
 const AFILIARSE_PATTERN = /^\/s\/[^/]+\/afiliarse(?:\/.*)?$/;
 
+// /s/{storefrontId}/menu (y /menu/carrito) — pública: los invitados piden sin cuenta. La sesión
+// de cliente es opcional (con ella el pedido suma puntos) y se renueva sin redirigir nunca.
+const MENU_PATTERN = /^\/s\/[^/]+\/menu(?:\/.*)?$/;
+
 const REFRESH_UNAVAILABLE = "No pudimos renovar tu sesión. Probá de nuevo en un momento.";
 const VERIFICATION_UNAVAILABLE = "No pudimos verificar tu sesión. Probá de nuevo en un momento.";
 
@@ -205,6 +209,8 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/") return handleLanding(request);
   if (pathname === "/billing") return NextResponse.next();
   if (AFILIARSE_PATTERN.test(pathname)) return handleAfiliarse(request);
+  // Same rules as the landing: optional customer session, renewed when possible, never a redirect.
+  if (MENU_PATTERN.test(pathname)) return handleLanding(request);
   if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) return handleOnboarding(request);
   if (ALWAYS_PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (pathname.startsWith("/sign-")) return handleCustomerAuthPage(request);

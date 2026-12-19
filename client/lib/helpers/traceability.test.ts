@@ -57,3 +57,30 @@ test("records sort newest first across offsets without mutating input", () => {
   assert.deepEqual(sortAuditRecords(input), [newer, old]);
   assert.deepEqual(input, [old, newer]);
 });
+
+test("online purchases show the order, the formatted amount and the points taken back", () => {
+  const details = { points: 15, program: null, orderId: "A-1001", amount: "15000.00", currency: "ARS" };
+  const grant = auditDetailLines({ ...base, operationType: "ONLINE_PURCHASE_GRANT", details });
+  assert.match(grant[0], /\+15 puntos/);
+  assert.ok(grant.includes("Pedido: A-1001"));
+  assert.ok(grant.some((line) => line.startsWith("Monto: ") && line.includes("15.000")));
+  assert.match(auditDetailLines({ ...base, operationType: "ONLINE_PURCHASE_REFUND", details: { ...details, amount: null } })[0], /se descontaron 15 puntos/);
+});
+
+test("changes list only the fields that actually changed", () => {
+  const user = auditDetailLines({ ...base, operationType: "USER_UPDATE", details: { previousName: "Ana", name: "Ana", previousEmail: null, email: "ana@example.com" } });
+  assert.deepEqual(user.slice(1), ["Email: sin email → ana@example.com"]);
+  const program = auditDetailLines({
+    ...base,
+    operationType: "POINT_PROGRAM_UPDATE",
+    details: { program: null, previousName: "Club", name: "Club", previousActive: true, active: true, previousExpirationMonths: null, expirationMonths: 6 },
+  });
+  assert.deepEqual(program.slice(1), ["Vencimiento de puntos: sin vencimiento → 6 meses"]);
+});
+
+test("storefront assignments name the action and the storefronts", () => {
+  const storefronts = [{ id: "s1", name: "Centro" }, { id: "s2", name: null }];
+  assert.match(auditDetailLines({ ...base, operationType: "STAFF_STOREFRONTS_UPDATE", details: { action: "attach", storefronts } })[0], /asignaron sucursales: Centro, Nombre no disponible/);
+  assert.match(auditDetailLines({ ...base, operationType: "PROGRAM_STOREFRONTS_UPDATE", details: { program: null, action: "detach", storefronts } })[0], /Se quitaron sucursales del programa/);
+  assert.match(auditDetailLines({ ...base, operationType: "STAFF_ROLE_UPDATE", details: { previousRole: "CASHIER", newRole: "ADMIN" } })[0], /de cajero a administrador/);
+});
